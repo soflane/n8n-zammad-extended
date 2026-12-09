@@ -1,6 +1,6 @@
 {
     "name": "n8n-nodes-zammad-custom",
-    "version": "1.3.0-dev.1",
+    "version": "1.3.0-dev.2",
     "description": "Extended n8n community node for Zammad – advanced ticket filters, articles, users, organizations and tags",
     "keywords": [
         "n8n-community-node-package",
