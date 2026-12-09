@@ -172,7 +172,7 @@ export class Zammad implements INodeType {
         version: 1,
         subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
         description:
-            'Zammad Helpdesk – erweiterte Filter, Tickets, Artikel, Benutzer, Organisationen und Tags',
+            'Zammad Helpdesk – Manage tickets, articles, users, organizations, and tags with advanced ticket filters',
         defaults: { name: 'Zammad Extended' },
         usableAsTool: true,
         inputs: ['main'],
@@ -180,15 +180,15 @@ export class Zammad implements INodeType {
         credentials: [{ name: 'zammadApi', required: true }],
         properties: [
             {
-                displayName: 'Ressource',
+                displayName: 'Resource',
                 name: 'resource',
                 type: 'options',
                 noDataExpression: true,
                 options: [
                     { name: 'Ticket', value: 'ticket' },
-                    { name: 'Artikel (Kommentar)', value: 'article' },
-                    { name: 'Benutzer', value: 'user' },
-                    { name: 'Organisation', value: 'organization' },
+                    { name: 'Article (Comment)', value: 'article' },
+                    { name: 'User', value: 'user' },
+                    { name: 'Organization', value: 'organization' },
                     { name: 'Tag', value: 'tag' },
                     { name: 'Custom API Call', value: 'customApiCall' },
                 ],

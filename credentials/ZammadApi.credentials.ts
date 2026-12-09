@@ -17,7 +17,7 @@ export class ZammadApi implements ICredentialType {
             type: 'string',
             default: 'https://ticket.supportportal.online',
             placeholder: 'https://your-zammad.example.com',
-            description: 'URL eures Zammad-Servers (ohne abschließenden Slash)',
+            description: 'URL of your Zammad server (without a trailing slash)',
             required: true,
         },
         {
@@ -27,7 +27,7 @@ export class ZammadApi implements ICredentialType {
             typeOptions: { password: true },
             default: '',
             description:
-                'API-Token aus dem Zammad-Profil (Profil → Token-Zugang → neues Token erstellen)',
+                'API token from your Zammad profile (Profile → Token Access → create a new token)',
             required: true,
         },
     ];

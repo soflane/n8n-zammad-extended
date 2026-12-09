@@ -9,21 +9,21 @@ export const tagOperations: INodeProperties[] = [
         displayOptions: { show: { resource: ['tag'] } },
         options: [
             {
-                name: 'Alle abrufen',
+                name: 'Get All',
                 value: 'getAll',
-                description: 'Alle Tags eines Tickets abrufen',
+                description: 'Get all tags for a ticket',
                 action: 'Get all tags of a ticket',
             },
             {
-                name: 'Hinzufügen',
+                name: 'Add',
                 value: 'add',
-                description: 'Tag zu einem Ticket hinzufügen',
+                description: 'Add a tag to a ticket',
                 action: 'Add a tag to a ticket',
             },
             {
-                name: 'Entfernen',
+                name: 'Remove',
                 value: 'remove',
-                description: 'Tag von einem Ticket entfernen',
+                description: 'Remove a tag from a ticket',
                 action: 'Remove a tag from a ticket',
             },
         ],
@@ -33,13 +33,13 @@ export const tagOperations: INodeProperties[] = [
 
 export const tagFields: INodeProperties[] = [
     {
-        displayName: 'Ticket-ID',
+        displayName: 'Ticket ID',
         name: 'ticketId',
         type: 'number',
         required: true,
         displayOptions: { show: { resource: ['tag'], operation: ['getAll', 'add', 'remove'] } },
         default: 0,
-        description: 'ID des Tickets',
+        description: 'ID of the ticket',
     },
     {
         displayName: 'Tag',
@@ -48,7 +48,7 @@ export const tagFields: INodeProperties[] = [
         required: true,
         displayOptions: { show: { resource: ['tag'], operation: ['add', 'remove'] } },
         default: '',
-        placeholder: 'z. B. dringend',
-        description: 'Name des Tags (Groß-/Kleinschreibung beachten)',
+        placeholder: 'e.g. urgent',
+        description: 'Name of the tag (case-sensitive)',
     },
 ];

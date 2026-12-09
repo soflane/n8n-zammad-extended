@@ -9,39 +9,39 @@ export const organizationOperations: INodeProperties[] = [
         displayOptions: { show: { resource: ['organization'] } },
         options: [
             {
-                name: 'Alle abrufen',
+                name: 'Get All',
                 value: 'getAll',
-                description: 'Liste aller Organisationen abrufen',
+                description: 'Get all organizations',
                 action: 'Get all organizations',
             },
             {
-                name: 'Abrufen',
+                name: 'Get',
                 value: 'get',
-                description: 'Eine Organisation per ID abrufen',
+                description: 'Get an organization by ID',
                 action: 'Get an organization',
             },
             {
-                name: 'Suchen',
+                name: 'Search',
                 value: 'search',
-                description: 'Organisationen per Name suchen',
+                description: 'Search organizations by name',
                 action: 'Search organizations',
             },
             {
-                name: 'Erstellen',
+                name: 'Create',
                 value: 'create',
-                description: 'Neue Organisation anlegen',
+                description: 'Create an organization',
                 action: 'Create an organization',
             },
             {
-                name: 'Aktualisieren',
+                name: 'Update',
                 value: 'update',
-                description: 'Bestehende Organisation aktualisieren',
+                description: 'Update an existing organization',
                 action: 'Update an organization',
             },
             {
-                name: 'Mitglieder abrufen',
+                name: 'Get Members',
                 value: 'members',
-                description: 'Alle Benutzer einer Organisation abrufen',
+                description: 'Get all users in an organization',
                 action: 'Get members of an organization',
             },
         ],
@@ -52,7 +52,7 @@ export const organizationOperations: INodeProperties[] = [
 export const organizationFields: INodeProperties[] = [
     // ─── GET (single) / UPDATE ───────────────────────────────────────────────────
     {
-        displayName: 'Organisations-ID',
+        displayName: 'Organization ID',
         name: 'organizationId',
         type: 'number',
         required: true,
@@ -70,7 +70,7 @@ export const organizationFields: INodeProperties[] = [
         default: 25,
     },
     {
-        displayName: 'Seite',
+        displayName: 'Page',
         name: 'page',
         type: 'number',
         displayOptions: { show: { resource: ['organization'], operation: ['getAll'] } },
@@ -83,8 +83,8 @@ export const organizationFields: INodeProperties[] = [
         type: 'string',
         displayOptions: { show: { resource: ['organization'], operation: ['getAll'] } },
         default: '',
-        placeholder: 'z. B. ACME GmbH',
-        description: 'Gibt nur Organisationen zurück, deren Name diesen Begriff enthält',
+        placeholder: 'e.g. ACME GmbH',
+        description: 'Only return organizations whose name contains this term',
     },
 
     // ─── MEMBERS ─────────────────────────────────────────────────────────────────
@@ -95,18 +95,18 @@ export const organizationFields: INodeProperties[] = [
         displayOptions: { show: { resource: ['organization'], operation: ['members'] } },
         typeOptions: { minValue: 1, maxValue: 500 },
         default: 100,
-        description: 'Maximale Anzahl zurückzugebender Mitglieder',
+        description: 'Maximum number of members to return',
     },
 
     // ─── SEARCH ──────────────────────────────────────────────────────────────────
     {
-        displayName: 'Suchbegriff',
+        displayName: 'Search Term',
         name: 'query',
         type: 'string',
         required: true,
         displayOptions: { show: { resource: ['organization'], operation: ['search'] } },
         default: '',
-        placeholder: 'z. B. ACME GmbH',
+        placeholder: 'e.g. ACME GmbH',
     },
     {
         displayName: 'Limit',
@@ -125,13 +125,13 @@ export const organizationFields: INodeProperties[] = [
         required: true,
         displayOptions: { show: { resource: ['organization'], operation: ['create'] } },
         default: '',
-        description: 'Name der Organisation',
+        description: 'Name of the organization',
     },
     {
-        displayName: 'Weitere Felder',
+        displayName: 'Additional Fields',
         name: 'additionalFields',
         type: 'collection',
-        placeholder: 'Feld hinzufügen',
+        placeholder: 'Add Field',
         default: {},
         displayOptions: { show: { resource: ['organization'], operation: ['create'] } },
         options: [
@@ -140,25 +140,25 @@ export const organizationFields: INodeProperties[] = [
                 name: 'domain',
                 type: 'string',
                 default: '',
-                placeholder: 'firma.de',
-                description: 'E-Mail-Domain der Organisation',
+                placeholder: 'example.com',
+                description: 'Email domain of the organization',
             },
             {
-                displayName: 'Domain-Zuweisung',
+                displayName: 'Domain Assignment',
                 name: 'domainAssignment',
                 type: 'boolean',
                 default: false,
                 description:
-                    'Wenn aktiv, werden Benutzer mit passender Domain automatisch dieser Organisation zugewiesen',
+                    'Automatically assign users with a matching email domain to this organization when enabled',
             },
             {
-                displayName: 'Notiz',
+                displayName: 'Note',
                 name: 'note',
                 type: 'string',
                 default: '',
             },
             {
-                displayName: 'Aktiv',
+                displayName: 'Active',
                 name: 'active',
                 type: 'boolean',
                 default: true,
@@ -168,16 +168,16 @@ export const organizationFields: INodeProperties[] = [
 
     // ─── UPDATE ──────────────────────────────────────────────────────────────────
     {
-        displayName: 'Zu aktualisierende Felder',
+        displayName: 'Fields to Update',
         name: 'updateFields',
         type: 'collection',
-        placeholder: 'Feld hinzufügen',
+        placeholder: 'Add Field',
         default: {},
         displayOptions: { show: { resource: ['organization'], operation: ['update'] } },
         options: [
             { displayName: 'Name', name: 'name', type: 'string', default: '' },
             { displayName: 'Domain', name: 'domain', type: 'string', default: '' },
-            { displayName: 'Notiz', name: 'note', type: 'string', default: '' },
+            { displayName: 'Note', name: 'note', type: 'string', default: '' },
         ],
     },
 ];
