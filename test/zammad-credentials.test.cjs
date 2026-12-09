@@ -21,7 +21,7 @@ function context(credentialTypes) {
             return { baseUrl: baseUrl + '/', apiToken };
         },
         getInputData: () => [{ json: {} }],
-        getNodeParameter: (name) => ({ resource: 'ticket', operation: 'get', ticketId: 7 })[name],
+        getNodeParameter: (name, _index, fallback) => ({ resource: 'ticket', operation: 'get', ticketId: 7 })[name] ?? fallback,
         helpers: {
             httpRequest: async (options) => {
                 requests.push(options);
@@ -38,7 +38,7 @@ function context(credentialTypes) {
 test('registers both saved credential types with the same token format', () => {
     const original = new ZammadApi();
     const soflane = new ZammadSoflaneApi();
-    assert.deepEqual(node.description.credentials.map(({ name }) => name), ['zammadApi', 'zammadSoflaneApi']);
+    assert.deepEqual(node.description.credentials.map(({ name }) => name), ['zammadApi', 'zammadSoflaneApi', 'zammadTokenAuthApi', 'zammadBasicAuthApi']);
     assert.equal(original.name, 'zammadApi');
     assert.equal(soflane.name, 'zammadSoflaneApi');
     assert.deepEqual(soflane.properties, original.properties);
@@ -50,10 +50,11 @@ for (const type of ['zammadApi', 'zammadSoflaneApi']) {
     test('runs tickets and loads options with saved ' + type + ' credentials', async () => {
         const execution = context([type]);
         assert.deepEqual(await node.execute.call(execution), [[{ json: { id: 7 }, pairedItem: { item: 0 } }]]);
-        assert.deepEqual(await node.methods.loadOptions.getGroups.call(execution), [
+        const loadContext = { ...execution, getNodeParameter: (_name, fallback) => fallback };
+        assert.deepEqual(await node.methods.loadOptions.getGroups.call(loadContext), [
             { name: 'Support', value: 'Support' },
         ]);
-        assert.deepEqual(await node.methods.loadOptions.getTicketCustomFields.call(execution), [
+        assert.deepEqual(await node.methods.loadOptions.getTicketCustomFields.call(loadContext), [
             { name: 'Example field', value: 'example_field' },
         ]);
         assert.deepEqual(execution.requests.map(({ url }) => url), [

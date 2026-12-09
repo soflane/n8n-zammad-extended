@@ -1,6 +1,10 @@
 import {
+    ICredentialDataDecryptedObject,
+    ICredentialTestFunction,
     IExecuteFunctions,
+    IHttpRequestOptions,
     ILoadOptionsFunctions,
+    INode,
     INodeExecutionData,
     INodePropertyOptions,
     INodeType,
@@ -23,6 +27,87 @@ import {
     customApiCallOperations,
     customApiCallFields,
 } from './descriptions';
+
+const DEFAULT_CREDENTIAL_TYPE = 'zammadApi';
+const SOFLANE_CREDENTIAL_TYPE = 'zammadSoflaneApi';
+const LEGACY_CREDENTIAL_TYPES = [DEFAULT_CREDENTIAL_TYPE, SOFLANE_CREDENTIAL_TYPE];
+const OFFICIAL_AUTHENTICATION_OPTIONS = [
+    { name: 'Zammad Token Auth API', value: 'zammadTokenAuthApi' },
+    { name: 'Zammad Basic Auth API', value: 'zammadBasicAuthApi' },
+];
+
+function getLegacyCredentialType(node: INode) {
+    const selectedTypes = LEGACY_CREDENTIAL_TYPES.filter((type) => node.credentials?.[type]);
+    if (selectedTypes.length !== 1) {
+        throw new NodeOperationError(node, 'Select one Zammad API credential for this node.');
+    }
+
+    return selectedTypes[0];
+}
+
+function getZammadConnection(credentials: ICredentialDataDecryptedObject, credentialType: string) {
+    const baseUrl = (credentials.baseUrl as string).replace(/\/+$/, '');
+    const allowUnauthorizedCerts =
+        !LEGACY_CREDENTIAL_TYPES.includes(credentialType) && credentials.allowUnauthorizedCerts === true;
+
+    let auth: IHttpRequestOptions['auth'];
+    let headers: IHttpRequestOptions['headers'];
+    if (credentialType === 'zammadBasicAuthApi') {
+        auth = { username: credentials.username as string, password: credentials.password as string };
+    } else {
+        const token = credentialType === 'zammadTokenAuthApi' ? credentials.accessToken : credentials.apiToken;
+        headers = { Authorization: `Token token=${token}` };
+    }
+
+    return { baseUrl, headers, auth, allowUnauthorizedCerts };
+}
+
+async function createZammadRequest(
+    this: IExecuteFunctions | ILoadOptionsFunctions,
+    authentication: string,
+) {
+    const credentialType = authentication === DEFAULT_CREDENTIAL_TYPE
+        ? getLegacyCredentialType(this.getNode())
+        : authentication;
+    const credentials = await this.getCredentials(credentialType);
+    const { baseUrl, headers, auth, allowUnauthorizedCerts } = getZammadConnection(credentials, credentialType);
+
+    return (
+        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+        path: string,
+        { qs, body }: { qs?: IDataObject; body?: IDataObject } = {},
+    ): Promise<unknown> => this.helpers.httpRequest({
+        method,
+        url: `${baseUrl}/${path.replace(/^\/+/, '')}`,
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        auth,
+        qs,
+        body,
+        json: true,
+        skipSslCertificateValidation: allowUnauthorizedCerts,
+    });
+}
+
+const testZammadCredential: ICredentialTestFunction = async function (credential) {
+    if (!credential.data) {
+        return { status: 'Error', message: 'Zammad credential data is missing' };
+    }
+
+    try {
+        const { baseUrl, headers, auth, allowUnauthorizedCerts } = getZammadConnection(credential.data, credential.type);
+        await this.helpers.request({
+            method: 'GET',
+            uri: `${baseUrl}/api/v1/users/me`,
+            headers,
+            auth: auth && { user: auth.username, pass: auth.password },
+            json: true,
+            rejectUnauthorized: !allowUnauthorizedCerts,
+        });
+        return { status: 'OK', message: 'Authentication successful' };
+    } catch (error) {
+        return { status: 'Error', message: (error as Error).message };
+    }
+};
 
 // ─── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -152,18 +237,6 @@ function extractTicketsFromSearchResult(raw: IDataObject): IDataObject[] {
     return [];
 }
 
-const ZAMMAD_CREDENTIAL_TYPES = ['zammadApi', 'zammadSoflaneApi'] as const;
-
-async function getZammadCredentials(this: IExecuteFunctions | ILoadOptionsFunctions) {
-    const node = this.getNode();
-    const selectedTypes = ZAMMAD_CREDENTIAL_TYPES.filter((type) => node.credentials?.[type]);
-    if (selectedTypes.length !== 1) {
-        throw new NodeOperationError(node, 'Select one Zammad API credential for this node.');
-    }
-
-    return this.getCredentials(selectedTypes[0]);
-}
-
 // ─── Bekannte Ticket Custom-Field-Namen ─────────────────────────────────────
 const TICKET_CUSTOM_FIELDS = [
     'tickettype', 'produktwahl', 'prio', 'type', 'supportart', 'betroffenerpartner',
@@ -213,8 +286,35 @@ export class Zammad implements INodeType {
         usableAsTool: true,
         inputs: ['main'],
         outputs: ['main'],
-        credentials: ZAMMAD_CREDENTIAL_TYPES.map((name) => ({ name })),
+        credentials: [
+            {
+                name: DEFAULT_CREDENTIAL_TYPE,
+                displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE] } },
+            },
+            {
+                name: SOFLANE_CREDENTIAL_TYPE,
+                displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE, SOFLANE_CREDENTIAL_TYPE] } },
+            },
+            ...OFFICIAL_AUTHENTICATION_OPTIONS.map(({ value }) => ({
+                name: value,
+                required: true,
+                testedBy: 'testZammadCredential',
+                displayOptions: { show: { authentication: [value] } },
+            })),
+        ],
         properties: [
+            {
+                displayName: 'Authentication',
+                name: 'authentication',
+                type: 'options',
+                noDataExpression: true,
+                options: [
+                    { name: 'Zammad API (existing credentials)', value: DEFAULT_CREDENTIAL_TYPE },
+                    { name: 'Zammad API (Soflane)', value: SOFLANE_CREDENTIAL_TYPE },
+                    ...OFFICIAL_AUTHENTICATION_OPTIONS,
+                ],
+                default: DEFAULT_CREDENTIAL_TYPE,
+            },
             {
                 displayName: 'Resource',
                 name: 'resource',
@@ -246,22 +346,16 @@ export class Zammad implements INodeType {
     };
 
     methods = {
+        credentialTest: { testZammadCredential },
         loadOptions: {
             async getTicketCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-                const credentials = await getZammadCredentials.call(this);
-                const baseUrl = (credentials.baseUrl as string).replace(/\/$/, '');
-                const apiToken = credentials.apiToken as string;
+                const credentialType = this.getNodeParameter('authentication', DEFAULT_CREDENTIAL_TYPE) as string;
+                const req = await createZammadRequest.call(this, credentialType);
 
                 let attrs: IDataObject[];
                 try {
-                    attrs = (await this.helpers.httpRequest({
-                        method: 'GET',
-                        url: `${baseUrl}/api/v1/object_manager_attributes`,
-                        headers: {
-                            Authorization: `Token token=${apiToken}`,
-                        },
+                    attrs = (await req('GET', '/api/v1/object_manager_attributes', {
                         qs: { object: 'Ticket' },
-                        json: true,
                     })) as IDataObject[];
                 } catch (error) {
                     const failure = error as {
@@ -283,18 +377,9 @@ export class Zammad implements INodeType {
             },
 
             async getGroups(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-                const credentials = await getZammadCredentials.call(this);
-                const baseUrl = (credentials.baseUrl as string).replace(/\/$/, '');
-                const apiToken = credentials.apiToken as string;
-
-                const groups = (await this.helpers.httpRequest({
-                    method: 'GET',
-                    url: `${baseUrl}/api/v1/groups`,
-                    headers: {
-                        Authorization: `Token token=${apiToken}`,
-                    },
-                    json: true,
-                })) as IDataObject[];
+                const credentialType = this.getNodeParameter('authentication', DEFAULT_CREDENTIAL_TYPE) as string;
+                const req = await createZammadRequest.call(this, credentialType);
+                const groups = (await req('GET', '/api/v1/groups')) as IDataObject[];
 
                 return (Array.isArray(groups) ? groups : [])
                     .filter((g) => g.active !== false)
@@ -310,28 +395,8 @@ export class Zammad implements INodeType {
         const items = this.getInputData();
         const returnData: INodeExecutionData[] = [];
 
-        const credentials = await getZammadCredentials.call(this);
-        const baseUrl = (credentials.baseUrl as string).replace(/\/$/, '');
-        const apiToken = credentials.apiToken as string;
-
-        // ── Generischer HTTP-Helfer ──────────────────────────────────────────────
-        const req = async (
-            method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-            path: string,
-            opts: { qs?: IDataObject; body?: IDataObject } = {},
-        ): Promise<unknown> => {
-            return this.helpers.httpRequest({
-                method,
-                url: `${baseUrl}${path}`,
-                headers: {
-                    Authorization: `Token token=${apiToken}`,
-                    'Content-Type': 'application/json',
-                },
-                qs: opts.qs,
-                body: opts.body,
-                json: true,
-            });
-        };
+        const credentialType = this.getNodeParameter('authentication', 0, DEFAULT_CREDENTIAL_TYPE) as string;
+        const req = await createZammadRequest.call(this, credentialType);
 
         const resource = this.getNodeParameter('resource', 0) as string;
         const operation = this.getNodeParameter('operation', 0) as string;

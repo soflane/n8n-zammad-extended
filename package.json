@@ -27,7 +27,7 @@
         "copy:svg": "node -e \"const fs=require('fs'),p=require('path');const src='nodes/Zammad/zammad.svg';const dst='dist/nodes/Zammad/zammad.svg';fs.mkdirSync(p.dirname(dst),{recursive:true});fs.copyFileSync(src,dst);\"",
         "dev": "tsc --watch",
         "prepublishOnly": "npm run build",
-        "test": "node --test test/zammad-credentials.test.cjs"
+        "test": "node --test test/zammad-credentials.test.cjs test-zammad-auth.cjs"
     },
     "files": [
         "dist"
