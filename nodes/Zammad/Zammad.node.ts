@@ -161,6 +161,30 @@ const TICKET_CUSTOM_FIELDS = [
     'mail_endkunde', 'installations_datum', 'ki_priorisierung', 'ki_training',
 ] as const;
 
+function additionalTicketFields(customFields: IDataObject): IDataObject {
+    const fromList = (customFields.fromList as IDataObject[] | undefined) ?? [];
+    const manual = (customFields.fields as IDataObject[] | undefined) ?? [];
+
+    return Object.fromEntries(
+        [...fromList, ...manual].filter((field) => field.name).map((field) => [field.name, field.value]),
+    );
+}
+
+function buildArticleBody(message: string, fields: IDataObject, internalByDefault: boolean): IDataObject {
+    const body: IDataObject = {
+        subject: fields.subject ?? '',
+        body: message,
+        type: fields.type ?? 'note',
+        content_type: fields.contentType ?? 'text/plain',
+        internal: fields.internal ?? internalByDefault,
+    };
+
+    if (fields.to) body.to = fields.to;
+    if (fields.cc) body.cc = fields.cc;
+
+    return body;
+}
+
 // ─── Node-Klasse ─────────────────────────────────────────────────────────────
 
 export class Zammad implements INodeType {
@@ -216,15 +240,27 @@ export class Zammad implements INodeType {
                 const baseUrl = (credentials.baseUrl as string).replace(/\/$/, '');
                 const apiToken = credentials.apiToken as string;
 
-                const attrs = (await this.helpers.httpRequest({
-                    method: 'GET',
-                    url: `${baseUrl}/api/v1/object_manager_attributes`,
-                    headers: {
-                        Authorization: `Token token=${apiToken}`,
-                    },
-                    qs: { object: 'Ticket' },
-                    json: true,
-                })) as IDataObject[];
+                let attrs: IDataObject[];
+                try {
+                    attrs = (await this.helpers.httpRequest({
+                        method: 'GET',
+                        url: `${baseUrl}/api/v1/object_manager_attributes`,
+                        headers: {
+                            Authorization: `Token token=${apiToken}`,
+                        },
+                        qs: { object: 'Ticket' },
+                        json: true,
+                    })) as IDataObject[];
+                } catch (error) {
+                    const failure = error as {
+                        statusCode?: number | string;
+                        httpCode?: string;
+                        response?: { status?: number };
+                    };
+                    const status = Number(failure?.statusCode ?? failure?.httpCode ?? failure?.response?.status);
+                    if (status === 401 || status === 403) return [];
+                    throw error;
+                }
 
                 return (Array.isArray(attrs) ? attrs : [])
                     .filter((a) => a.active && a.editable && a.object === 'Ticket')
@@ -415,13 +451,10 @@ export class Zammad implements INodeType {
                             if (add[cf] !== undefined && add[cf] !== '') body[cf] = add[cf];
                         }
 
-                        // Weitere Custom Fields (Freitext-Fallback)
                         const customFields = this.getNodeParameter('customFields', i, {}) as IDataObject;
-                        for (const f of (customFields.fields as IDataObject[] | undefined) ?? []) {
-                            if (f.name) body[f.name as string] = f.value;
-                        }
-
-                        const result = await req('POST', '/api/v1/tickets', { body });
+                        const result = await req('POST', '/api/v1/tickets', {
+                            body: { ...body, ...additionalTicketFields(customFields) },
+                        });
                         returnData.push({ json: result as IDataObject, pairedItem: { item: i } });
                     }
 
@@ -429,6 +462,9 @@ export class Zammad implements INodeType {
                     else if (operation === 'update') {
                         const id = this.getNodeParameter('ticketId', i) as number;
                         const fields = this.getNodeParameter('updateFields', i, {}) as IDataObject;
+                        const customFields = this.getNodeParameter('customFields', i, {}) as IDataObject;
+                        const article = this.getNodeParameter('article', i, {}) as IDataObject;
+                        const details = article.details as IDataObject | undefined;
 
                         const body: IDataObject = {};
                         if (fields.title) body.title = fields.title;
@@ -443,13 +479,26 @@ export class Zammad implements INodeType {
                             if (fields[cf] !== undefined && fields[cf] !== '') body[cf] = fields[cf];
                         }
 
-                        // Weitere Custom Fields (Freitext-Fallback)
-                        const customFields = this.getNodeParameter('customFields', i, {}) as IDataObject;
-                        for (const f of (customFields.fields as IDataObject[] | undefined) ?? []) {
-                            if (f.name) body[f.name as string] = f.value;
+                        const requestBody = { ...body, ...additionalTicketFields(customFields) };
+                        if (details) {
+                            if (fields.note) {
+                                throw new NodeOperationError(
+                                    this.getNode(),
+                                    'Für diese Ticket-Aktualisierung entweder Notiz oder Artikel auswählen.',
+                                    { itemIndex: i },
+                                );
+                            }
+                            if (typeof details.body !== 'string' || !details.body.trim()) {
+                                throw new NodeOperationError(
+                                    this.getNode(),
+                                    'Eine Nachricht für den neuen Artikel eingeben.',
+                                    { itemIndex: i },
+                                );
+                            }
+                            requestBody.article = buildArticleBody(details.body, details, true);
                         }
 
-                        const result = await req('PUT', `/api/v1/tickets/${id}`, { body });
+                        const result = await req('PUT', `/api/v1/tickets/${id}`, { body: requestBody });
 
                         if (fields.note) {
                             await req('POST', '/api/v1/ticket_articles', {
