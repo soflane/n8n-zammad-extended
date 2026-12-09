@@ -758,7 +758,7 @@ export const ticketFields: INodeProperties[] = [
         displayName: 'Group',
         name: 'createGroup',
         type: 'options',
-        typeOptions: { loadOptionsMethod: 'getGroups' },
+        typeOptions: { loadOptionsMethod: 'getGroups', loadOptionsDependsOn: ['authentication'] },
         required: true,
         displayOptions: { show: { resource: ['ticket'], operation: ['create'] } },
         default: '',
@@ -900,7 +900,7 @@ export const ticketFields: INodeProperties[] = [
                 displayName: 'Group',
                 name: 'group',
                 type: 'options',
-                typeOptions: { loadOptionsMethod: 'getGroups' },
+                typeOptions: { loadOptionsMethod: 'getGroups', loadOptionsDependsOn: ['authentication'] },
                 default: '',
             },
             {
