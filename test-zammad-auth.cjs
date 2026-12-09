@@ -21,20 +21,6 @@ const cases = [
         skipSsl: false,
     },
     {
-        type: 'zammadSoflaneApi',
-        parameters: {},
-        credential: { apiToken: 'soflane-token' },
-        authorization: 'Token token=soflane-token',
-        skipSsl: false,
-    },
-    {
-        type: 'zammadSoflaneApi',
-        parameters: { authentication: 'zammadSoflaneApi' },
-        credential: { apiToken: 'soflane-token' },
-        authorization: 'Token token=soflane-token',
-        skipSsl: false,
-    },
-    {
         type: 'zammadTokenAuthApi',
         parameters: { authentication: 'zammadTokenAuthApi' },
         credential: { accessToken: 'official-token', allowUnauthorizedCerts: true },
@@ -71,7 +57,7 @@ for (const { type, parameters, credential, authorization, auth, skipSsl } of cas
         );
         const expectedVisible = parameters.authentication
             ? [type]
-            : ['zammadApi', 'zammadCustomExtendedApi', 'zammadSoflaneApi'];
+            : ['zammadApi', 'zammadCustomExtendedApi'];
         assert.deepEqual(visibleCredentials.map(({ name }) => name), expectedVisible);
 
         const calls = [];

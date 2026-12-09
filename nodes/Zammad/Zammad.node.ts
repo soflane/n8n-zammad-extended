@@ -29,11 +29,8 @@ import {
 } from './descriptions';
 
 const DEFAULT_CREDENTIAL_TYPE = 'zammadApi';
-const FORK_AUTHENTICATION_OPTIONS = [
-    { name: 'Zammad API (Custom Extended)', value: 'zammadCustomExtendedApi' },
-    { name: 'Zammad API (Soflane, legacy)', value: 'zammadSoflaneApi' },
-];
-const COMMUNITY_CREDENTIAL_TYPES = [DEFAULT_CREDENTIAL_TYPE, ...FORK_AUTHENTICATION_OPTIONS.map(({ value }) => value)];
+const CUSTOM_EXTENDED_CREDENTIAL_TYPE = 'zammadCustomExtendedApi';
+const COMMUNITY_CREDENTIAL_TYPES = [DEFAULT_CREDENTIAL_TYPE, CUSTOM_EXTENDED_CREDENTIAL_TYPE];
 const OFFICIAL_AUTHENTICATION_OPTIONS = [
     { name: 'Zammad Token Auth API', value: 'zammadTokenAuthApi' },
     { name: 'Zammad Basic Auth API', value: 'zammadBasicAuthApi' },
@@ -294,10 +291,10 @@ export class Zammad implements INodeType {
                 name: DEFAULT_CREDENTIAL_TYPE,
                 displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE] } },
             },
-            ...FORK_AUTHENTICATION_OPTIONS.map(({ value }) => ({
-                name: value,
-                displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE, value] } },
-            })),
+            {
+                name: CUSTOM_EXTENDED_CREDENTIAL_TYPE,
+                displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE, CUSTOM_EXTENDED_CREDENTIAL_TYPE] } },
+            },
             ...OFFICIAL_AUTHENTICATION_OPTIONS.map(({ value }) => ({
                 name: value,
                 required: true,
@@ -313,7 +310,7 @@ export class Zammad implements INodeType {
                 noDataExpression: true,
                 options: [
                     { name: 'Zammad API (existing credentials)', value: DEFAULT_CREDENTIAL_TYPE },
-                    ...FORK_AUTHENTICATION_OPTIONS,
+                    { name: 'Zammad API (Custom Extended)', value: CUSTOM_EXTENDED_CREDENTIAL_TYPE },
                     ...OFFICIAL_AUTHENTICATION_OPTIONS,
                 ],
                 default: DEFAULT_CREDENTIAL_TYPE,

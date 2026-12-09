@@ -14,7 +14,6 @@ Choose the authentication method for each Zammad node. Workflows using either ol
 | --- | --- | --- |
 | Zammad API | `zammadApi` | Original community package |
 | Zammad API (Custom Extended) | `zammadCustomExtendedApi` | Token credential for the Custom Extended node |
-| Zammad API (Soflane, legacy) | `zammadSoflaneApi` | Compatibility for credentials saved under the former type |
 | Zammad Token Auth API | `zammadTokenAuthApi` | Built-in n8n Zammad credential for an API token |
 | Zammad Basic Auth API | `zammadBasicAuthApi` | Built-in n8n Zammad credential for a username and password |
 
