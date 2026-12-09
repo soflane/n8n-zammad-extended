@@ -881,38 +881,6 @@ export const ticketFields: INodeProperties[] = [
             ...ticketCustomFields,
         ],
     },
-    {
-        displayName: 'Additional Custom Fields',
-        name: 'customFields',
-        type: 'fixedCollection',
-        typeOptions: { multipleValues: true },
-        placeholder: 'Add Custom Field',
-        default: {},
-        displayOptions: { show: { resource: ['ticket'], operation: ['create'] } },
-        description: 'For custom fields not listed here. Use the exact field name configured in Zammad.',
-        options: [
-            {
-                name: 'fields',
-                displayName: 'Field',
-                values: [
-                    {
-                        displayName: 'Field Name',
-                        name: 'name',
-                        type: 'string',
-                        default: '',
-                        placeholder: 'e.g. custom_dropdown',
-                    },
-                    {
-                        displayName: 'Value',
-                        name: 'value',
-                        type: 'string',
-                        default: '',
-                    },
-                ],
-            },
-        ],
-    },
-
     // ─── UPDATE ──────────────────────────────────────────────────────────────────
     {
         displayName: 'Fields to Update',
@@ -996,7 +964,7 @@ export const ticketFields: INodeProperties[] = [
                 type: 'string',
                 typeOptions: { rows: 4 },
                 default: '',
-                description: 'Add a note to the ticket',
+                description: 'Add a plain-text note to the ticket. Use Article for more options.',
             },
             {
                 displayName: 'Public Note',
@@ -1009,18 +977,121 @@ export const ticketFields: INodeProperties[] = [
         ],
     },
     {
+        displayName: 'Article',
+        name: 'article',
+        type: 'fixedCollection',
+        placeholder: 'Add Article',
+        default: {},
+        displayOptions: { show: { resource: ['ticket'], operation: ['update'] } },
+        options: [
+            {
+                displayName: 'Article',
+                name: 'details',
+                values: [
+                    {
+                        displayName: 'Message',
+                        name: 'body',
+                        type: 'string',
+                        required: true,
+                        typeOptions: { rows: 5 },
+                        default: '',
+                        description: 'Content of the new article. Leave Note empty when adding an article.',
+                    },
+                    {
+                        displayName: 'Subject',
+                        name: 'subject',
+                        type: 'string',
+                        default: '',
+                        description: 'Subject of the article',
+                    },
+                    {
+                        displayName: 'Type',
+                        name: 'type',
+                        type: 'options',
+                        options: [
+                            { name: 'Note', value: 'note' },
+                            { name: 'Email', value: 'email' },
+                            { name: 'Phone', value: 'phone' },
+                            { name: 'Web', value: 'web' },
+                            { name: 'Chat', value: 'chat' },
+                            { name: 'Fax', value: 'fax' },
+                            { name: 'SMS', value: 'sms' },
+                            {
+                                name: 'WhatsApp',
+                                value: 'whatsapp message',
+                                description: 'For tickets with an active WhatsApp conversation in Zammad',
+                            },
+                        ],
+                        default: 'note',
+                    },
+                    {
+                        displayName: 'Content Type',
+                        name: 'contentType',
+                        type: 'options',
+                        options: [
+                            { name: 'Plain Text (text/plain)', value: 'text/plain' },
+                            { name: 'HTML (text/html)', value: 'text/html' },
+                        ],
+                        default: 'text/plain',
+                    },
+                    {
+                        displayName: 'Internal',
+                        name: 'internal',
+                        type: 'boolean',
+                        default: true,
+                        description: 'Whether only agents can see the article in Zammad. Zammad can still send email.',
+                    },
+                    {
+                        displayName: 'To',
+                        name: 'to',
+                        type: 'string',
+                        default: '',
+                        description: 'Recipient address for email articles',
+                    },
+                    {
+                        displayName: 'CC',
+                        name: 'cc',
+                        type: 'string',
+                        default: '',
+                        description: 'CC address for email articles',
+                    },
+                ],
+            },
+        ],
+    },
+    {
         displayName: 'Additional Custom Fields',
         name: 'customFields',
         type: 'fixedCollection',
         typeOptions: { multipleValues: true },
         placeholder: 'Add Custom Field',
         default: {},
-        displayOptions: { show: { resource: ['ticket'], operation: ['update'] } },
-        description: 'For custom fields not listed here. Use the exact field name configured in Zammad.',
+        displayOptions: { show: { resource: ['ticket'], operation: ['create', 'update'] } },
+        description: 'Select a custom field from Zammad or enter its API name manually',
         options: [
             {
+                name: 'fromList',
+                displayName: 'Select from List',
+                values: [
+                    {
+                        displayName: 'Field Name',
+                        name: 'name',
+                        type: 'options',
+                        typeOptions: { loadOptionsMethod: 'getTicketCustomFields' },
+                        default: '',
+                        description: 'Requires the admin.object permission in Zammad. Enter the API name manually if the list is unavailable.',
+                    },
+                    {
+                        displayName: 'Value',
+                        name: 'value',
+                        type: 'string',
+                        default: '',
+                    },
+                ],
+            },
+            {
                 name: 'fields',
-                displayName: 'Field',
+                displayName: 'Enter Name Manually',
                 values: [
                     {
                         displayName: 'Field Name',
