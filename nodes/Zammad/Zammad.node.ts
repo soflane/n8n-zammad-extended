@@ -11,6 +11,8 @@ import {
     INodeTypeDescription,
     IDataObject,
     NodeOperationError,
+    jsonParse,
+    randomString,
 } from 'n8n-workflow';
 
 import {
@@ -18,6 +20,8 @@ import {
     ticketFields,
     articleOperations,
     articleFields,
+    sharedDraftOperations,
+    sharedDraftFields,
     userOperations,
     userFields,
     organizationOperations,
@@ -108,6 +112,20 @@ const testZammadCredential: ICredentialTestFunction = async function (credential
         return { status: 'Error', message: (error as Error).message };
     }
 };
+
+function isJsonObject(value: unknown): value is IDataObject {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseJsonObject(value: unknown, field: string): IDataObject {
+    const parsed = typeof value === 'string'
+        ? jsonParse<unknown>(value, { errorMessage: `${field} must contain valid JSON.` })
+        : value;
+    if (!isJsonObject(parsed)) {
+        throw new Error(`${field} must be a JSON object.`);
+    }
+    return parsed;
+}
 
 // ─── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -278,7 +296,7 @@ export class Zammad implements INodeType {
         name: 'zammadExtended',
         icon: 'file:zammad.svg',
         group: ['transform'],
-        version: 1,
+        version: [1, 1.1],
         subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
         description:
             'Zammad Helpdesk – Manage tickets, articles, users, organizations, and tags with advanced ticket filters',
@@ -327,6 +345,7 @@ export class Zammad implements INodeType {
                     { name: 'Organization', value: 'organization' },
                     { name: 'Tag', value: 'tag' },
                     { name: 'Custom API Call', value: 'customApiCall' },
+                    { name: 'Shared Draft', value: 'sharedDraft' },
                 ],
                 default: 'ticket',
             },
@@ -334,6 +353,8 @@ export class Zammad implements INodeType {
             ...ticketFields,
             ...articleOperations,
             ...articleFields,
+            ...sharedDraftOperations,
+            ...sharedDraftFields,
             ...userOperations,
             ...userFields,
             ...organizationOperations,
@@ -633,6 +654,82 @@ export class Zammad implements INodeType {
 
                         const result = await req('POST', '/api/v1/ticket_articles', { body });
                         returnData.push({ json: result as IDataObject, pairedItem: { item: i } });
+                    }
+                }
+
+                else if (resource === 'sharedDraft') {
+                    const ticketId = this.getNodeParameter('ticketId', i) as number;
+                    if (!Number.isSafeInteger(ticketId) || ticketId < 1) {
+                        throw new Error('Ticket ID must be a positive integer.');
+                    }
+
+                    const ticketPath = `/api/v1/tickets/${ticketId}`;
+                    const draftPath = `${ticketPath}/shared_draft`;
+
+                    if (operation === 'save') {
+                        let article: IDataObject;
+                        if (this.getNode().typeVersion === 1 || this.getNodeParameter('draftInputMode', i, 'fields') === 'json') {
+                            article = parseJsonObject(this.getNodeParameter('newArticle', i, '{}'), 'New Article');
+                        } else {
+                            const fields = this.getNodeParameter('articleFields', i, {}) as IDataObject;
+                            article = {
+                                body: this.getNodeParameter('body', i, '') as string,
+                                subject: fields.subject ?? '',
+                                type: fields.type ?? 'note',
+                                content_type: fields.contentType ?? 'text/plain',
+                                internal: fields.internal ?? true,
+                            };
+                            if (fields.to) article.to = fields.to;
+                            if (fields.cc) article.cc = fields.cc;
+                        }
+                        const formId = (this.getNodeParameter('formId', i, '') as string).trim() || randomString(32);
+                        const result = await req('PUT', draftPath, {
+                            body: {
+                                form_id: formId,
+                                new_article: Object.keys(article).length ? { ...article, ticket_id: ticketId } : article,
+                            },
+                        });
+                        returnData.push({ json: result as IDataObject, pairedItem: { item: i } });
+                    } else if (operation === 'send') {
+                        const result = await req('GET', draftPath) as IDataObject;
+                        const draftId = result?.shared_draft_id;
+                        if (typeof draftId !== 'number' || !Number.isSafeInteger(draftId) || draftId < 1) {
+                            throw new Error(`Ticket ${ticketId} has no shared draft.`);
+                        }
+
+                        const draft = ((result.assets as IDataObject)?.TicketSharedDraftZoom as IDataObject)?.[draftId];
+                        if (!isJsonObject(draft) || !isJsonObject(draft.new_article)) {
+                            throw new Error(`Zammad did not return the article for shared draft ${draftId}.`);
+                        }
+
+                        const article = { ...draft.new_article };
+                        if (typeof article.body !== 'string') {
+                            throw new Error(`Shared draft ${draftId} has no article to send.`);
+                        }
+
+                        // The REST response embeds inline images in the body. Zammad imports other files into the form.
+                        const formId = randomString(32);
+                        await req('POST', `${draftPath}/import_attachments`, { body: { form_id: formId } });
+                        delete article.attachments;
+                        delete article.sender_id;
+
+                        // Zammad creates the article and consumes the draft in the same ticket update.
+                        const updatedTicket = await req('PUT', ticketPath, {
+                            body: {
+                                article: {
+                                    ...article,
+                                    type: article.type ?? article.articleType,
+                                    content_type: article.content_type ?? article.contentType,
+                                    in_reply_to: article.in_reply_to ?? article.inReplyTo,
+                                    internal: false,
+                                    sender: 'Agent',
+                                    ticket_id: ticketId,
+                                    form_id: formId,
+                                    shared_draft_id: draftId,
+                                },
+                            },
+                        });
+                        returnData.push({ json: updatedTicket as IDataObject, pairedItem: { item: i } });
                     }
                 }
 

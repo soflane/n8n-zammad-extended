@@ -21,7 +21,22 @@ For new fork-specific credentials, choose **Zammad API (Custom Extended)**. The 
 
 For an existing workflow, back it up and replace the old Zammad node type with `n8n-nodes-zammad-custom.zammadExtended`. For a JSON migration, replace only the node's `type` value when it is `n8n-nodes-zammad-extended.zammadExtended` or `n8n-nodes-zammad-extended-soflane.zammadExtended`. Keep the node's name, parameters, and credential reference. Check the migrated workflow on the same n8n instance before activating it, since credential IDs refer to entries on that instance.
 
-Version 1.2.0 includes the English interface. Workflows using shared-draft operations from the earlier Soflane production build should stay on that build until those operations are available in a release of this package.
+Version 1.2.0 includes the English interface. Shared-draft operations from the earlier Soflane production build are available starting with prerelease `1.3.0-dev.3`.
+
+## Shared drafts
+
+Enable shared drafts for the ticket's Zammad group and use a `ticket.agent` token with read and update access to the ticket.
+
+- **Save Shared Draft** saves the message in the ticket’s **Shared Draft** area. Enter **Ticket ID**, **Message**, and any **Article Fields**. Use **Upload Cache Form ID** for files already staged in Zammad. The output includes `shared_draft_id`.
+- **Send Shared Draft** publishes the saved message as a public article on **Ticket ID** and carries over its attachments. Zammad removes the draft as part of the ticket update. The output is the updated ticket.
+
+For an email draft, enter the message in **Message** and set **Type** to **Email** under **Article Fields**. Add **To** and **Subject**. Zammad sends the email through the ticket group’s configured email channel when you run **Send Shared Draft**.
+
+For WhatsApp, choose **WhatsApp** as the article type. Zammad sends it as a reply on the ticket’s existing WhatsApp conversation while the service window is open. [WhatsApp limitations](https://admin-docs.zammad.org/en/latest/channels/whatsapp/limitations.html)
+
+Use **Input Mode → JSON** to supply additional Zammad article fields directly. Workflows using version 1 of the node keep their **New Article (JSON)** parameter.
+
+See the [Zammad Shared Drafts API](https://docs.zammad.org/en/latest/api/ticket/shared_drafts.html).
 
 ## Development
 
