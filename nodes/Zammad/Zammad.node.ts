@@ -294,7 +294,7 @@ export class Zammad implements INodeType {
                 name: DEFAULT_CREDENTIAL_TYPE,
                 required: true,
                 displayOptions: {
-                    hide: { authentication: OFFICIAL_AUTHENTICATION_OPTIONS.map(({ value }) => value) },
+                    show: { authentication: [DEFAULT_CREDENTIAL_TYPE] },
                 },
             },
             ...OFFICIAL_AUTHENTICATION_OPTIONS.map(({ value }) => ({

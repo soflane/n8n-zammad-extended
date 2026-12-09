@@ -32,10 +32,20 @@ const cases = [
 for (const { type, parameters, credential, authorization, auth, skipSsl } of cases) {
     test(`${type} is selected for execution and dynamic options`, async () => {
         const node = new Zammad();
+        const workflowNode = { typeVersion: 1 };
+        const resolvedParameters = NodeHelpers.getNodeParameters(
+            node.description.properties,
+            parameters,
+            true,
+            false,
+            workflowNode,
+            node.description,
+        );
         const visibleCredentials = node.description.credentials.filter((entry) =>
-            NodeHelpers.displayParameter(parameters, entry, { typeVersion: 1 }, node.description),
+            NodeHelpers.displayParameter(resolvedParameters, entry, workflowNode, node.description),
         );
         assert.deepEqual(visibleCredentials.map(({ name }) => name), [type]);
+        assert.deepEqual(visibleCredentials[0].displayOptions?.show?.authentication, [type]);
 
         const calls = [];
         const common = {
