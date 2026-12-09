@@ -7,7 +7,7 @@ const baseUrl = 'https://zammad.example.test/helpdesk';
 const basicAuth = { username: 'agent@example.test', password: 'example:password' };
 const cases = [
     {
-        type: 'zammadApi',
+        type: 'zammadSoflaneApi',
         parameters: {},
         credential: { apiToken: 'legacy-token' },
         authorization: 'Token token=legacy-token',

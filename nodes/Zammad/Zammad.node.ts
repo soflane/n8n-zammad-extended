@@ -31,7 +31,7 @@ import {
     customApiCallFields,
 } from './descriptions';
 
-const DEFAULT_CREDENTIAL_TYPE = 'zammadApi';
+const DEFAULT_CREDENTIAL_TYPE = 'zammadSoflaneApi';
 const OFFICIAL_AUTHENTICATION_OPTIONS = [
     { name: 'Zammad Token Auth API', value: 'zammadTokenAuthApi' },
     { name: 'Zammad Basic Auth API', value: 'zammadBasicAuthApi' },
@@ -277,7 +277,7 @@ function buildArticleBody(message: string, fields: IDataObject, internalByDefaul
 
 export class Zammad implements INodeType {
     description: INodeTypeDescription = {
-        displayName: 'Zammad Extended',
+        displayName: 'Zammad Extended (Soflane)',
         name: 'zammadExtended',
         icon: 'file:zammad.svg',
         group: ['transform'],
@@ -285,7 +285,7 @@ export class Zammad implements INodeType {
         subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
         description:
             'Zammad Helpdesk – Manage tickets, articles, users, organizations, and tags with advanced ticket filters',
-        defaults: { name: 'Zammad Extended' },
+        defaults: { name: 'Zammad Extended (Soflane)' },
         usableAsTool: true,
         inputs: ['main'],
         outputs: ['main'],
@@ -311,7 +311,7 @@ export class Zammad implements INodeType {
                 type: 'options',
                 noDataExpression: true,
                 options: [
-                    { name: 'Zammad API', value: DEFAULT_CREDENTIAL_TYPE },
+                    { name: 'Zammad API (Soflane)', value: DEFAULT_CREDENTIAL_TYPE },
                     ...OFFICIAL_AUTHENTICATION_OPTIONS,
                 ],
                 default: DEFAULT_CREDENTIAL_TYPE,
