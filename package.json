@@ -1,6 +1,6 @@
 {
-    "name": "n8n-nodes-zammad-extended",
-    "version": "1.1.10",
+    "name": "n8n-nodes-zammad-custom",
+    "version": "1.2.0",
     "description": "Extended n8n community node for Zammad – advanced ticket filters, articles, users, organizations and tags",
     "keywords": [
         "n8n-community-node-package",
@@ -11,22 +11,23 @@
     ],
     "license": "MIT",
     "author": {
-        "name": "supportportal.online"
+        "name": "Soflane"
     },
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/ChristianEder1/n8n-zammad-extended.git"
+        "url": "git+https://github.com/soflane/n8n-zammad-extended.git"
     },
     "bugs": {
-        "url": "https://github.com/ChristianEder1/n8n-zammad-extended/issues"
+        "url": "https://github.com/soflane/n8n-zammad-extended/issues"
     },
-    "homepage": "https://github.com/ChristianEder1/n8n-zammad-extended#readme",
+    "homepage": "https://github.com/soflane/n8n-zammad-extended#readme",
     "main": "dist/nodes/Zammad/Zammad.node.js",
     "scripts": {
         "build": "tsc && npm run copy:svg",
         "copy:svg": "node -e \"const fs=require('fs'),p=require('path');const src='nodes/Zammad/zammad.svg';const dst='dist/nodes/Zammad/zammad.svg';fs.mkdirSync(p.dirname(dst),{recursive:true});fs.copyFileSync(src,dst);\"",
         "dev": "tsc --watch",
-        "prepublishOnly": "npm run build"
+        "prepublishOnly": "npm run build",
+        "test": "node --test test/zammad-credentials.test.cjs"
     },
     "files": [
         "dist"
@@ -34,7 +35,8 @@
     "n8n": {
         "n8nNodesApiVersion": 1,
         "credentials": [
-            "dist/credentials/ZammadApi.credentials.js"
+            "dist/credentials/ZammadApi.credentials.js",
+            "dist/credentials/ZammadSoflaneApi.credentials.js"
         ],
         "nodes": [
             "dist/nodes/Zammad/Zammad.node.js"

@@ -15,7 +15,7 @@ export class ZammadApi implements ICredentialType {
             displayName: 'Base URL',
             name: 'baseUrl',
             type: 'string',
-            default: 'https://ticket.supportportal.online',
+            default: '',
             placeholder: 'https://your-zammad.example.com',
             description: 'URL of your Zammad server (without a trailing slash)',
             required: true,

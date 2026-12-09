@@ -152,6 +152,18 @@ function extractTicketsFromSearchResult(raw: IDataObject): IDataObject[] {
     return [];
 }
 
+const ZAMMAD_CREDENTIAL_TYPES = ['zammadApi', 'zammadSoflaneApi'] as const;
+
+async function getZammadCredentials(this: IExecuteFunctions | ILoadOptionsFunctions) {
+    const node = this.getNode();
+    const selectedTypes = ZAMMAD_CREDENTIAL_TYPES.filter((type) => node.credentials?.[type]);
+    if (selectedTypes.length !== 1) {
+        throw new NodeOperationError(node, 'Select one Zammad API credential for this node.');
+    }
+
+    return this.getCredentials(selectedTypes[0]);
+}
+
 // ─── Bekannte Ticket Custom-Field-Namen ─────────────────────────────────────
 const TICKET_CUSTOM_FIELDS = [
     'tickettype', 'produktwahl', 'prio', 'type', 'supportart', 'betroffenerpartner',
@@ -177,7 +189,7 @@ export class Zammad implements INodeType {
         usableAsTool: true,
         inputs: ['main'],
         outputs: ['main'],
-        credentials: [{ name: 'zammadApi', required: true }],
+        credentials: ZAMMAD_CREDENTIAL_TYPES.map((name) => ({ name })),
         properties: [
             {
                 displayName: 'Resource',
@@ -212,7 +224,7 @@ export class Zammad implements INodeType {
     methods = {
         loadOptions: {
             async getTicketCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-                const credentials = await this.getCredentials('zammadApi');
+                const credentials = await getZammadCredentials.call(this);
                 const baseUrl = (credentials.baseUrl as string).replace(/\/$/, '');
                 const apiToken = credentials.apiToken as string;
 
@@ -235,7 +247,7 @@ export class Zammad implements INodeType {
             },
 
             async getGroups(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-                const credentials = await this.getCredentials('zammadApi');
+                const credentials = await getZammadCredentials.call(this);
                 const baseUrl = (credentials.baseUrl as string).replace(/\/$/, '');
                 const apiToken = credentials.apiToken as string;
 
@@ -262,7 +274,7 @@ export class Zammad implements INodeType {
         const items = this.getInputData();
         const returnData: INodeExecutionData[] = [];
 
-        const credentials = await this.getCredentials('zammadApi');
+        const credentials = await getZammadCredentials.call(this);
         const baseUrl = (credentials.baseUrl as string).replace(/\/$/, '');
         const apiToken = credentials.apiToken as string;
 
