@@ -14,6 +14,13 @@ const cases = [
         skipSsl: false,
     },
     {
+        type: 'zammadCustomExtendedApi',
+        parameters: { authentication: 'zammadCustomExtendedApi' },
+        credential: { apiToken: 'custom-extended-token' },
+        authorization: 'Token token=custom-extended-token',
+        skipSsl: false,
+    },
+    {
         type: 'zammadSoflaneApi',
         parameters: {},
         credential: { apiToken: 'soflane-token' },
@@ -62,7 +69,9 @@ for (const { type, parameters, credential, authorization, auth, skipSsl } of cas
         const visibleCredentials = node.description.credentials.filter((entry) =>
             NodeHelpers.displayParameter(resolvedParameters, entry, workflowNode, node.description),
         );
-        const expectedVisible = parameters.authentication ? [type] : ['zammadApi', 'zammadSoflaneApi'];
+        const expectedVisible = parameters.authentication
+            ? [type]
+            : ['zammadApi', 'zammadCustomExtendedApi', 'zammadSoflaneApi'];
         assert.deepEqual(visibleCredentials.map(({ name }) => name), expectedVisible);
 
         const calls = [];

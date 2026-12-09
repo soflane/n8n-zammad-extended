@@ -36,6 +36,7 @@
         "n8nNodesApiVersion": 1,
         "credentials": [
             "dist/credentials/ZammadApi.credentials.js",
+            "dist/credentials/ZammadCustomExtendedApi.credentials.js",
             "dist/credentials/ZammadSoflaneApi.credentials.js"
         ],
         "nodes": [

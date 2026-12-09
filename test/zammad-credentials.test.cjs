@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { Zammad } = require('../dist/nodes/Zammad/Zammad.node');
 const { ZammadApi } = require('../dist/credentials/ZammadApi.credentials');
+const { ZammadCustomExtendedApi } = require('../dist/credentials/ZammadCustomExtendedApi.credentials');
 const { ZammadSoflaneApi } = require('../dist/credentials/ZammadSoflaneApi.credentials');
 
 const node = new Zammad();
@@ -35,18 +36,24 @@ function context(credentialTypes) {
     };
 }
 
-test('registers both saved credential types with the same token format', () => {
+test('registers the renamed credential and retains the community token formats', () => {
     const original = new ZammadApi();
+    const customExtended = new ZammadCustomExtendedApi();
     const soflane = new ZammadSoflaneApi();
-    assert.deepEqual(node.description.credentials.map(({ name }) => name), ['zammadApi', 'zammadSoflaneApi', 'zammadTokenAuthApi', 'zammadBasicAuthApi']);
+    assert.deepEqual(node.description.credentials.map(({ name }) => name), [
+        'zammadApi', 'zammadCustomExtendedApi', 'zammadSoflaneApi', 'zammadTokenAuthApi', 'zammadBasicAuthApi',
+    ]);
     assert.equal(original.name, 'zammadApi');
+    assert.equal(customExtended.name, 'zammadCustomExtendedApi');
     assert.equal(soflane.name, 'zammadSoflaneApi');
-    assert.deepEqual(soflane.properties, original.properties);
-    assert.deepEqual(soflane.authenticate, original.authenticate);
-    assert.deepEqual(soflane.test, original.test);
+    for (const credential of [customExtended, soflane]) {
+        assert.deepEqual(credential.properties, original.properties);
+        assert.deepEqual(credential.authenticate, original.authenticate);
+        assert.deepEqual(credential.test, original.test);
+    }
 });
 
-for (const type of ['zammadApi', 'zammadSoflaneApi']) {
+for (const type of ['zammadApi', 'zammadCustomExtendedApi', 'zammadSoflaneApi']) {
     test('runs tickets and loads options with saved ' + type + ' credentials', async () => {
         const execution = context([type]);
         assert.deepEqual(await node.execute.call(execution), [[{ json: { id: 7 }, pairedItem: { item: 0 } }]]);

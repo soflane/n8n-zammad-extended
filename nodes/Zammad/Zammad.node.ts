@@ -29,15 +29,18 @@ import {
 } from './descriptions';
 
 const DEFAULT_CREDENTIAL_TYPE = 'zammadApi';
-const SOFLANE_CREDENTIAL_TYPE = 'zammadSoflaneApi';
-const LEGACY_CREDENTIAL_TYPES = [DEFAULT_CREDENTIAL_TYPE, SOFLANE_CREDENTIAL_TYPE];
+const FORK_AUTHENTICATION_OPTIONS = [
+    { name: 'Zammad API (Custom Extended)', value: 'zammadCustomExtendedApi' },
+    { name: 'Zammad API (Soflane, legacy)', value: 'zammadSoflaneApi' },
+];
+const COMMUNITY_CREDENTIAL_TYPES = [DEFAULT_CREDENTIAL_TYPE, ...FORK_AUTHENTICATION_OPTIONS.map(({ value }) => value)];
 const OFFICIAL_AUTHENTICATION_OPTIONS = [
     { name: 'Zammad Token Auth API', value: 'zammadTokenAuthApi' },
     { name: 'Zammad Basic Auth API', value: 'zammadBasicAuthApi' },
 ];
 
-function getLegacyCredentialType(node: INode) {
-    const selectedTypes = LEGACY_CREDENTIAL_TYPES.filter((type) => node.credentials?.[type]);
+function getCommunityCredentialType(node: INode) {
+    const selectedTypes = COMMUNITY_CREDENTIAL_TYPES.filter((type) => node.credentials?.[type]);
     if (selectedTypes.length !== 1) {
         throw new NodeOperationError(node, 'Select one Zammad API credential for this node.');
     }
@@ -48,7 +51,7 @@ function getLegacyCredentialType(node: INode) {
 function getZammadConnection(credentials: ICredentialDataDecryptedObject, credentialType: string) {
     const baseUrl = (credentials.baseUrl as string).replace(/\/+$/, '');
     const allowUnauthorizedCerts =
-        !LEGACY_CREDENTIAL_TYPES.includes(credentialType) && credentials.allowUnauthorizedCerts === true;
+        !COMMUNITY_CREDENTIAL_TYPES.includes(credentialType) && credentials.allowUnauthorizedCerts === true;
 
     let auth: IHttpRequestOptions['auth'];
     let headers: IHttpRequestOptions['headers'];
@@ -67,7 +70,7 @@ async function createZammadRequest(
     authentication: string,
 ) {
     const credentialType = authentication === DEFAULT_CREDENTIAL_TYPE
-        ? getLegacyCredentialType(this.getNode())
+        ? getCommunityCredentialType(this.getNode())
         : authentication;
     const credentials = await this.getCredentials(credentialType);
     const { baseUrl, headers, auth, allowUnauthorizedCerts } = getZammadConnection(credentials, credentialType);
@@ -291,10 +294,10 @@ export class Zammad implements INodeType {
                 name: DEFAULT_CREDENTIAL_TYPE,
                 displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE] } },
             },
-            {
-                name: SOFLANE_CREDENTIAL_TYPE,
-                displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE, SOFLANE_CREDENTIAL_TYPE] } },
-            },
+            ...FORK_AUTHENTICATION_OPTIONS.map(({ value }) => ({
+                name: value,
+                displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE, value] } },
+            })),
             ...OFFICIAL_AUTHENTICATION_OPTIONS.map(({ value }) => ({
                 name: value,
                 required: true,
@@ -310,7 +313,7 @@ export class Zammad implements INodeType {
                 noDataExpression: true,
                 options: [
                     { name: 'Zammad API (existing credentials)', value: DEFAULT_CREDENTIAL_TYPE },
-                    { name: 'Zammad API (Soflane)', value: SOFLANE_CREDENTIAL_TYPE },
+                    ...FORK_AUTHENTICATION_OPTIONS,
                     ...OFFICIAL_AUTHENTICATION_OPTIONS,
                 ],
                 default: DEFAULT_CREDENTIAL_TYPE,

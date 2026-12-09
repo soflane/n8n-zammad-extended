@@ -1,6 +1,6 @@
-import { ZammadApi } from './ZammadApi.credentials';
+import { ZammadCustomExtendedApi } from './ZammadCustomExtendedApi.credentials';
 
-export class ZammadSoflaneApi extends ZammadApi {
+export class ZammadSoflaneApi extends ZammadCustomExtendedApi {
     name = 'zammadSoflaneApi';
-    displayName = 'Zammad API (Soflane)';
+    displayName = 'Zammad API (Soflane, legacy)';
 }
