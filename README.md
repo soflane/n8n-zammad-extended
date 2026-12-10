@@ -8,7 +8,7 @@ In self-hosted n8n, open **Settings → Community nodes → Install** and enter 
 
 ## Credentials and workflow migration
 
-Choose the authentication method for each Zammad node. Workflows using either older credential type can keep the credential already linked to the node.
+Choose a credential in the Zammad Custom node's credential dropdown. Node version `1.2` offers all four types in the same dropdown. Versions `1` and `1.1` keep their credential settings so saved workflows can continue to use their existing connection.
 
 | Credential | Stored type | Where it came from |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Choose the authentication method for each Zammad node. Workflows using either ol
 | Zammad Token Auth API | `zammadTokenAuthApi` | Built-in n8n Zammad credential for an API token |
 | Zammad Basic Auth API | `zammadBasicAuthApi` | Built-in n8n Zammad credential for a username and password |
 
-For new fork-specific credentials, choose **Zammad API (Custom Extended)**. The default **Zammad API (existing credentials)** option uses whichever supported community credential is already linked to the node.
+For new fork-specific credentials, choose **Zammad API (Custom Extended)**. When updating an existing node to version `1.2`, select the existing credential by name in the dropdown. To update through workflow JSON, set `typeVersion` to `1.2` and `parameters.authentication` to the stored type in the table. Keep the existing credential reference.
 
 For an existing workflow, back it up and replace the old Zammad node type with `n8n-nodes-zammad-custom.zammadExtended`. For a JSON migration, replace only the node's `type` value when it is `n8n-nodes-zammad-extended.zammadExtended` or `n8n-nodes-zammad-extended-soflane.zammadExtended`. Keep the node's name, parameters, and credential reference. Check the migrated workflow on the same n8n instance before activating it, since credential IDs refer to entries on that instance.
 

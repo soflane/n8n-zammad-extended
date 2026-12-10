@@ -11,6 +11,7 @@ import {
     INodeTypeDescription,
     IDataObject,
     NodeOperationError,
+    VersionedNodeType,
     jsonParse,
     randomString,
 } from 'n8n-workflow';
@@ -35,6 +36,7 @@ import {
 const DEFAULT_CREDENTIAL_TYPE = 'zammadApi';
 const CUSTOM_EXTENDED_CREDENTIAL_TYPE = 'zammadCustomExtendedApi';
 const COMMUNITY_CREDENTIAL_TYPES = [DEFAULT_CREDENTIAL_TYPE, CUSTOM_EXTENDED_CREDENTIAL_TYPE];
+const SINGLE_CREDENTIAL_NODE_VERSION = 1.2;
 const OFFICIAL_AUTHENTICATION_OPTIONS = [
     { name: 'Zammad Token Auth API', value: 'zammadTokenAuthApi' },
     { name: 'Zammad Basic Auth API', value: 'zammadBasicAuthApi' },
@@ -70,8 +72,9 @@ async function createZammadRequest(
     this: IExecuteFunctions | ILoadOptionsFunctions,
     authentication: string,
 ) {
-    const credentialType = authentication === DEFAULT_CREDENTIAL_TYPE
-        ? getCommunityCredentialType(this.getNode())
+    const node = this.getNode();
+    const credentialType = authentication === DEFAULT_CREDENTIAL_TYPE && node.typeVersion < SINGLE_CREDENTIAL_NODE_VERSION
+        ? getCommunityCredentialType(node)
         : authentication;
     const credentials = await this.getCredentials(credentialType);
     const { baseUrl, headers, auth, allowUnauthorizedCerts } = getZammadConnection(credentials, credentialType);
@@ -290,13 +293,17 @@ function buildArticleBody(message: string, fields: IDataObject, internalByDefaul
 
 // ─── Node-Klasse ─────────────────────────────────────────────────────────────
 
-export class Zammad implements INodeType {
+class ZammadVersion implements INodeType {
+    constructor(private readonly version: number | number[]) {}
+
+    private readonly usesSingleCredential = this.version === SINGLE_CREDENTIAL_NODE_VERSION;
+
     description: INodeTypeDescription = {
         displayName: 'Zammad Custom',
         name: 'zammadExtended',
         icon: 'file:zammad.svg',
         group: ['transform'],
-        version: [1, 1.1],
+        version: this.version,
         subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
         description:
             'Zammad Helpdesk – Manage tickets, articles, users, organizations, and tags with advanced ticket filters',
@@ -307,11 +314,19 @@ export class Zammad implements INodeType {
         credentials: [
             {
                 name: DEFAULT_CREDENTIAL_TYPE,
+                required: this.usesSingleCredential,
                 displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE] } },
             },
             {
                 name: CUSTOM_EXTENDED_CREDENTIAL_TYPE,
-                displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE, CUSTOM_EXTENDED_CREDENTIAL_TYPE] } },
+                required: this.usesSingleCredential,
+                displayOptions: {
+                    show: {
+                        authentication: this.usesSingleCredential
+                            ? [CUSTOM_EXTENDED_CREDENTIAL_TYPE]
+                            : [DEFAULT_CREDENTIAL_TYPE, CUSTOM_EXTENDED_CREDENTIAL_TYPE],
+                    },
+                },
             },
             ...OFFICIAL_AUTHENTICATION_OPTIONS.map(({ value }) => ({
                 name: value,
@@ -327,7 +342,10 @@ export class Zammad implements INodeType {
                 type: 'options',
                 noDataExpression: true,
                 options: [
-                    { name: 'Zammad API (existing credentials)', value: DEFAULT_CREDENTIAL_TYPE },
+                    {
+                        name: this.usesSingleCredential ? 'Zammad API' : 'Zammad API (existing credentials)',
+                        value: DEFAULT_CREDENTIAL_TYPE,
+                    },
                     { name: 'Zammad API (Custom Extended)', value: CUSTOM_EXTENDED_CREDENTIAL_TYPE },
                     ...OFFICIAL_AUTHENTICATION_OPTIONS,
                 ],
@@ -996,5 +1014,13 @@ export class Zammad implements INodeType {
         }
 
         return [returnData];
+    }
+}
+
+export class Zammad extends VersionedNodeType {
+    constructor() {
+        const legacy = new ZammadVersion([1, 1.1]);
+        const current = new ZammadVersion(SINGLE_CREDENTIAL_NODE_VERSION);
+        super({ 1: legacy, 1.1: legacy, [SINGLE_CREDENTIAL_NODE_VERSION]: current }, { ...current.description });
     }
 }

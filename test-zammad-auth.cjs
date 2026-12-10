@@ -3,6 +3,8 @@ const { test } = require('node:test');
 const { NodeHelpers } = require('n8n-workflow');
 const { Zammad } = require('./dist/nodes/Zammad/Zammad.node.js');
 
+const zammad = new Zammad();
+const node = zammad.getNodeType();
 const baseUrl = 'https://zammad.example.test/helpdesk';
 const basicAuth = { username: 'agent@example.test', password: 'example:password' };
 const cases = [
@@ -39,9 +41,8 @@ const cases = [
 for (const { type, parameters, credential, authorization, auth, skipSsl } of cases) {
     const selection = parameters.authentication ? 'explicit authentication' : 'saved credential';
     test(type + ' uses ' + selection + ' for execution and dynamic options', async () => {
-        const node = new Zammad();
         const workflowNode = {
-            typeVersion: 1,
+            typeVersion: zammad.currentVersion,
             credentials: { [type]: { id: 'test-credential', name: 'Test credential' } },
         };
         const resolvedParameters = NodeHelpers.getNodeParameters(
@@ -55,10 +56,9 @@ for (const { type, parameters, credential, authorization, auth, skipSsl } of cas
         const visibleCredentials = node.description.credentials.filter((entry) =>
             NodeHelpers.displayParameter(resolvedParameters, entry, workflowNode, node.description),
         );
-        const expectedVisible = parameters.authentication
-            ? [type]
-            : ['zammadApi', 'zammadCustomExtendedApi'];
-        assert.deepEqual(visibleCredentials.map(({ name }) => name), expectedVisible);
+        assert.deepEqual(visibleCredentials.map(({ name }) => name), [type]);
+        assert.equal(visibleCredentials[0].required, true);
+        assert.deepEqual(visibleCredentials[0].displayOptions.show.authentication, [type]);
 
         const calls = [];
         const common = {
@@ -117,7 +117,6 @@ for (const { type, credential, authorization, auth, skipSsl } of cases.filter(({
     ['zammadTokenAuthApi', 'zammadBasicAuthApi'].includes(type),
 )) {
     test(`${type} validates credentials against the current user endpoint`, async () => {
-        const node = new Zammad();
         const { testedBy } = node.description.credentials.find(({ name }) => name === type);
         const credentialTest = node.methods.credentialTest[testedBy];
         const savedCredential = { type, data: { ...credential, baseUrl: `${baseUrl}/` } };
