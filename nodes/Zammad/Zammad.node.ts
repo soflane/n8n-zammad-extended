@@ -32,8 +32,6 @@ import {
 } from './descriptions';
 
 const DEFAULT_CREDENTIAL_TYPE = 'zammadApi';
-const CUSTOM_EXTENDED_CREDENTIAL_TYPE = 'zammadCustomExtendedApi';
-const COMMUNITY_CREDENTIAL_TYPES = [DEFAULT_CREDENTIAL_TYPE, CUSTOM_EXTENDED_CREDENTIAL_TYPE];
 const OFFICIAL_AUTHENTICATION_OPTIONS = [
     { name: 'Zammad Token Auth API', value: 'zammadTokenAuthApi' },
     { name: 'Zammad Basic Auth API', value: 'zammadBasicAuthApi' },
@@ -42,7 +40,7 @@ const OFFICIAL_AUTHENTICATION_OPTIONS = [
 function getZammadConnection(credentials: ICredentialDataDecryptedObject, credentialType: string) {
     const baseUrl = (credentials.baseUrl as string).replace(/\/+$/, '');
     const allowUnauthorizedCerts =
-        !COMMUNITY_CREDENTIAL_TYPES.includes(credentialType) && credentials.allowUnauthorizedCerts === true;
+        credentialType !== DEFAULT_CREDENTIAL_TYPE && credentials.allowUnauthorizedCerts === true;
 
     let auth: IHttpRequestOptions['auth'];
     let headers: IHttpRequestOptions['headers'];
@@ -334,11 +332,6 @@ export class Zammad implements INodeType {
                 required: true,
                 displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE] } },
             },
-            {
-                name: CUSTOM_EXTENDED_CREDENTIAL_TYPE,
-                required: true,
-                displayOptions: { show: { authentication: [CUSTOM_EXTENDED_CREDENTIAL_TYPE] } },
-            },
             ...OFFICIAL_AUTHENTICATION_OPTIONS.map(({ value }) => ({
                 name: value,
                 required: true,
@@ -354,7 +347,6 @@ export class Zammad implements INodeType {
                 noDataExpression: true,
                 options: [
                     { name: 'Zammad API', value: DEFAULT_CREDENTIAL_TYPE },
-                    { name: 'Zammad API (Custom Extended)', value: CUSTOM_EXTENDED_CREDENTIAL_TYPE },
                     ...OFFICIAL_AUTHENTICATION_OPTIONS,
                 ],
                 default: DEFAULT_CREDENTIAL_TYPE,

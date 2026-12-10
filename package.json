@@ -1,6 +1,6 @@
 {
     "name": "n8n-nodes-zammad-custom",
-    "version": "1.3.0-dev.6",
+    "version": "1.3.0-dev.7",
     "description": "Extended n8n community node for Zammad – advanced ticket filters, articles, users, organizations and tags",
     "keywords": [
         "n8n-community-node-package",
@@ -35,8 +35,7 @@
     "n8n": {
         "n8nNodesApiVersion": 1,
         "credentials": [
-            "dist/credentials/ZammadApi.credentials.js",
-            "dist/credentials/ZammadCustomExtendedApi.credentials.js"
+            "dist/credentials/ZammadApi.credentials.js"
         ],
         "nodes": [
             "dist/nodes/Zammad/Zammad.node.js"

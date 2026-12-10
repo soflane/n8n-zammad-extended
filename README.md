@@ -8,16 +8,15 @@ In self-hosted n8n, open **Settings → Community nodes → Install** and enter 
 
 ## Credentials
 
-Choose a credential in the Zammad Custom node's credential dropdown. The dropdown supports all four types.
+Choose a credential in the Zammad Custom node's credential dropdown.
 
 | Credential | Stored type | Where it came from |
 | --- | --- | --- |
 | Zammad API | `zammadApi` | Original community package |
-| Zammad API (Custom Extended) | `zammadCustomExtendedApi` | Token credential for the Custom Extended node |
 | Zammad Token Auth API | `zammadTokenAuthApi` | Built-in n8n Zammad credential for an API token |
 | Zammad Basic Auth API | `zammadBasicAuthApi` | Built-in n8n Zammad credential for a username and password |
 
-For new fork-specific credentials, choose **Zammad API (Custom Extended)**. You can reuse credentials created with the original community node or the official n8n node by choosing them in the same dropdown.
+If a workflow uses the removed **Zammad API (Custom Extended)** credential (`zammadCustomExtendedApi`), open each affected Zammad Custom node and select an existing **Zammad Token Auth API** credential. If needed, create one with the same Zammad base URL and API token, then select it and save the workflow.
 
 ## Ticket retrieval
 

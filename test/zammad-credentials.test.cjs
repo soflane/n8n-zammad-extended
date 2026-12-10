@@ -2,19 +2,16 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { Zammad } = require('../dist/nodes/Zammad/Zammad.node');
 const { ZammadApi } = require('../dist/credentials/ZammadApi.credentials');
-const { ZammadCustomExtendedApi } = require('../dist/credentials/ZammadCustomExtendedApi.credentials');
+const packageMetadata = require('../package.json');
 
-test('exposes all four credentials on node version 1.2 and retains the original community format', () => {
+test('exposes the community and official credentials and registers only the community credential', () => {
     const node = new Zammad();
-    const original = new ZammadApi();
-    const customExtended = new ZammadCustomExtendedApi();
+    const community = new ZammadApi();
     assert.equal(node.description.version, 1.2);
-    assert.deepEqual(node.description.credentials.map(({ name }) => name), [
-        'zammadApi', 'zammadCustomExtendedApi', 'zammadTokenAuthApi', 'zammadBasicAuthApi',
-    ]);
-    assert.equal(original.name, 'zammadApi');
-    assert.equal(customExtended.name, 'zammadCustomExtendedApi');
-    assert.deepEqual(customExtended.properties, original.properties);
-    assert.deepEqual(customExtended.authenticate, original.authenticate);
-    assert.deepEqual(customExtended.test, original.test);
+    const credentialTypes = ['zammadApi', 'zammadTokenAuthApi', 'zammadBasicAuthApi'];
+    const authentication = node.description.properties.find(({ name }) => name === 'authentication');
+    assert.deepEqual(node.description.credentials.map(({ name }) => name), credentialTypes);
+    assert.deepEqual(authentication.options.map(({ value }) => value), credentialTypes);
+    assert.equal(community.name, 'zammadApi');
+    assert.deepEqual(packageMetadata.n8n.credentials, ['dist/credentials/ZammadApi.credentials.js']);
 });

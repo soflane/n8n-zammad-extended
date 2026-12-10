@@ -15,13 +15,6 @@ const cases = [
         skipSsl: false,
     },
     {
-        type: 'zammadCustomExtendedApi',
-        parameters: { authentication: 'zammadCustomExtendedApi' },
-        credential: { apiToken: 'custom-extended-token' },
-        authorization: 'Token token=custom-extended-token',
-        skipSsl: false,
-    },
-    {
         type: 'zammadTokenAuthApi',
         parameters: { authentication: 'zammadTokenAuthApi' },
         credential: { accessToken: 'official-token', allowUnauthorizedCerts: true },
