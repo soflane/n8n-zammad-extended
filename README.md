@@ -23,6 +23,10 @@ For an existing workflow, back it up and replace the old Zammad node type with `
 
 Version 1.2.0 includes the English interface. Shared-draft operations from the earlier Soflane production build are available starting with prerelease `1.3.0-dev.3`.
 
+## Ticket retrieval
+
+**Ticket → Get All (with Filters)** uses Zammad's condition-based search. Zammad applies filters and sorting before the result limit, without requiring Elasticsearch. Status filters match complete status names. **Ticket → Search** uses Elasticsearch for advanced query syntax and full-text search. [Zammad search API](https://docs.zammad.org/en/latest/api/intro.html#condition-based-search)
+
 ## Shared drafts
 
 Enable shared drafts for the ticket's Zammad group and use a `ticket.agent` token with read and update access to the ticket.

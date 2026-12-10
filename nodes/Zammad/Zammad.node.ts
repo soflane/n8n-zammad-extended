@@ -129,76 +129,113 @@ function parseJsonObject(value: unknown, field: string): IDataObject {
 
 // ─── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
-/**
- * Baut aus den UI-Filtern einen Elasticsearch-kompatiblen Zammad-Query-String.
- * Leere Filter ergeben "*" (alle Tickets).
- */
-/**
- * Client-seitige Filterung von Tickets (kein Elasticsearch erforderlich).
- * Felder kommen von GET /api/v1/tickets?expand=true (String-Werte).
- */
-function applyTicketFilters(tickets: IDataObject[], filters: IDataObject): IDataObject[] {
-    let result = tickets;
+const defaultTicketPriorityNames = new Map([
+    ['niedrig', '1 low'],
+    ['normal', '2 normal'],
+    ['hoch', '3 high'],
+]);
 
-    const status = filters.status as string[] | undefined;
-    if (status && status.length > 0) {
-        result = result.filter((t) => {
-            const s = String(t.state || '').toLowerCase();
-            return status.some((f) => s === f.toLowerCase() || s.includes(f.toLowerCase()));
-        });
-    }
+function createTicketFilterLookup(req: Awaited<ReturnType<typeof createZammadRequest>>) {
+    const cache = new Map<string, IDataObject[]>();
+    return async (path: string): Promise<IDataObject[]> => {
+        const cached = cache.get(path);
+        if (cached) return cached;
 
-    const excludeStatus = filters.excludeStatus as string[] | undefined;
-    if (excludeStatus && excludeStatus.length > 0) {
-        result = result.filter((t) => {
-            const s = String(t.state || '').toLowerCase();
-            return !excludeStatus.some((f) => s === f.toLowerCase() || s.includes(f.toLowerCase()));
-        });
-    }
+        const records: IDataObject[] = [];
+        const pageSize = 500;
+        for (let page = 1; ; page++) {
+            const batch = await req('GET', path, {
+                qs: { per_page: String(pageSize), page: String(page) },
+            });
+            if (!Array.isArray(batch)) {
+                throw new Error(`Unexpected response from Zammad for ${path}: expected an array.`);
+            }
+            records.push(...batch);
+            if (batch.length < pageSize) break;
+        }
+        cache.set(path, records);
+        return records;
+    };
+}
 
-    const priority = filters.priority as string[] | undefined;
-    if (priority && priority.length > 0) {
-        result = result.filter((t) => {
-            const p = String(t.priority || '').toLowerCase();
-            return priority.some((f) => p === f.toLowerCase() || p.includes(f.toLowerCase()));
-        });
-    }
+function normalizeTicketFilterNames(value: IDataObject[string]): string[] {
+    return Array.isArray(value) ? value.map((name) => String(name).trim().toLowerCase()).filter(Boolean) : [];
+}
 
-    if (filters.group) {
-        const g = String(filters.group).toLowerCase();
-        result = result.filter((t) => String(t.group || '').toLowerCase().includes(g));
-    }
+async function buildTicketConditions(
+    filters: IDataObject,
+    loadOptions: ReturnType<typeof createTicketFilterLookup>,
+): Promise<IDataObject[] | undefined> {
+    const conditions: IDataObject[] = [];
+    const statuses = normalizeTicketFilterNames(filters.status);
+    const excludedStatuses = normalizeTicketFilterNames(filters.excludeStatus);
+    if (statuses.length || excludedStatuses.length) {
+        const states = await loadOptions('/api/v1/ticket_states');
+        const matchingIds = (names: string[]) => states
+            .filter((state) => names.includes(String(state.name).toLowerCase()))
+            .map((state) => state.id as number);
 
-    if (filters.owner) {
-        const o = String(filters.owner).toLowerCase();
-        result = result.filter((t) => String(t.owner || '').toLowerCase().includes(o));
-    }
-
-    if (filters.customer) {
-        const c = String(filters.customer).toLowerCase();
-        result = result.filter((t) => String(t.customer || '').toLowerCase().includes(c));
-    }
-
-    if (filters.organization) {
-        const org = String(filters.organization).toLowerCase();
-        result = result.filter((t) => String(t.organization || '').toLowerCase().includes(org));
-    }
-
-    if (filters.createdAfter) {
-        const d = new Date(filters.createdAfter as string);
-        if (!isNaN(d.getTime())) {
-            result = result.filter((t) => !!t.created_at && new Date(String(t.created_at)) >= d);
+        if (statuses.length) {
+            const ids = matchingIds(statuses);
+            if (!ids.length) return undefined;
+            conditions.push({ name: 'ticket.state_id', operator: 'is', value: ids });
+        }
+        const excludedIds = matchingIds(excludedStatuses);
+        if (excludedIds.length) {
+            conditions.push({ name: 'ticket.state_id', operator: 'is not', value: excludedIds });
         }
     }
 
-    if (filters.updatedAfter) {
-        const d = new Date(filters.updatedAfter as string);
-        if (!isNaN(d.getTime())) {
-            result = result.filter((t) => !!t.updated_at && new Date(String(t.updated_at)) >= d);
+    const priorities = normalizeTicketFilterNames(filters.priority);
+    if (priorities.length) {
+        const options = await loadOptions('/api/v1/ticket_priorities');
+        const ids = options.filter((option) => {
+            const name = String(option.name).toLowerCase();
+            return priorities.some((priority) => name.includes(priority) || name === defaultTicketPriorityNames.get(priority));
+        }).map((option) => option.id as number);
+        if (!ids.length) return undefined;
+        conditions.push({ name: 'ticket.priority_id', operator: 'is', value: ids });
+    }
+
+    const group = String(filters.group ?? '').trim().toLowerCase();
+    if (group) {
+        const groups = await loadOptions('/api/v1/groups');
+        const ids = groups.filter((option) => String(option.name).toLowerCase().includes(group))
+            .map((option) => option.id as number);
+        if (!ids.length) return undefined;
+        conditions.push({ name: 'ticket.group_id', operator: 'is', value: ids });
+    }
+
+    for (const field of ['owner', 'customer'] as const) {
+        const value = String(filters[field] ?? '').trim();
+        if (value) {
+            conditions.push({
+                operator: 'OR',
+                conditions: [
+                    { name: `${field}.email`, operator: 'contains', value },
+                    { name: `${field}.login`, operator: 'contains', value },
+                ],
+            });
         }
     }
 
-    return result;
+    const organization = String(filters.organization ?? '').trim();
+    if (organization) {
+        conditions.push({ name: 'organization.name', operator: 'contains', value: organization });
+    }
+
+    for (const [filter, field] of [['createdAfter', 'created_at'], ['updatedAfter', 'updated_at']] as const) {
+        const value = filters[filter];
+        if (!value) continue;
+
+        const date = new Date(String(value));
+        if (Number.isNaN(date.getTime())) {
+            throw new Error(`Invalid ticket filter date: ${filter}.`);
+        }
+        conditions.push({ name: `ticket.${field}`, operator: 'after (absolute)', value: date.toISOString() });
+    }
+
+    return conditions;
 }
 
 /**
@@ -418,6 +455,7 @@ export class Zammad implements INodeType {
 
         const credentialType = this.getNodeParameter('authentication', 0, DEFAULT_CREDENTIAL_TYPE) as string;
         const req = await createZammadRequest.call(this, credentialType);
+        const loadTicketFilterOptions = createTicketFilterLookup(req);
 
         const resource = this.getNodeParameter('resource', 0) as string;
         const operation = this.getNodeParameter('operation', 0) as string;
@@ -436,51 +474,42 @@ export class Zammad implements INodeType {
                         returnData.push({ json: result as IDataObject, pairedItem: { item: i } });
                     }
 
-                    // ── GET ALL (REST-Endpoint, kein Elasticsearch erforderlich) ──────
+                    // ── GET ALL (Zammad condition search) ────────────────────────────
                     else if (operation === 'getAll') {
-                        const limit = this.getNodeParameter('limit', i, 25) as number;
+                        const limit = Number(this.getNodeParameter('limit', i, 25));
+                        if (!Number.isSafeInteger(limit) || limit < 1) {
+                            throw new Error('Ticket limit must be a positive integer.');
+                        }
                         const sortBy = this.getNodeParameter('sortBy', i, 'created_at') as string;
                         const order = this.getNodeParameter('sortOrder', i, 'desc') as string;
                         const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+                        const conditions = await buildTicketConditions(filters, loadTicketFilterOptions);
+                        if (!conditions) continue;
 
-                        // Zammad liefert max. 100 Tickets pro Seite → paginieren
-                        const ZAMMAD_PAGE_SIZE = 100;
-                        let allTickets: IDataObject[] = [];
-                        let page = 1;
-
-                        while (allTickets.length < limit) {
-                            const batchSize = Math.min(ZAMMAD_PAGE_SIZE, limit - allTickets.length);
-                            const raw = await req('GET', '/api/v1/tickets', {
-                                qs: {
-                                    per_page: String(batchSize),
-                                    page: String(page),
-                                    sort_by: sortBy,
-                                    order_by: order,
-                                    expand: 'true',
-                                },
+                        const sortField = sortBy === 'priority' ? 'priority_id' : sortBy;
+                        const pageSize = Math.min(200, limit);
+                        const qs: IDataObject = {
+                            per_page: String(pageSize),
+                            sort_by: sortField === 'id' ? sortField : `${sortField},id`,
+                            order_by: sortField === 'id' ? order : `${order},${order}`,
+                            expand: 'true',
+                        };
+                        // Zammad uses SQL when the search request has no text query.
+                        const body = { condition: { operator: 'AND', conditions } };
+                        const tickets: IDataObject[] = [];
+                        for (let page = 1; tickets.length < limit; page++) {
+                            const batch = await req('POST', '/api/v1/tickets/search', {
+                                qs: { ...qs, page: String(page) },
+                                body,
                             });
-
-                            let batch: IDataObject[] = [];
-                            if (Array.isArray(raw)) {
-                                batch = raw as IDataObject[];
-                            } else {
-                                const rawObj = raw as IDataObject;
-                                if (rawObj.assets && (rawObj.assets as IDataObject).Ticket) {
-                                    const ticketMap = (rawObj.assets as IDataObject).Ticket as Record<string, IDataObject>;
-                                    const ids = (rawObj.tickets as number[]) || [];
-                                    batch = ids.map((id) => ticketMap[String(id)]).filter(Boolean);
-                                }
+                            if (!Array.isArray(batch)) {
+                                throw new Error('Unexpected response from Zammad ticket search: expected an array.');
                             }
-
-                            if (batch.length === 0) break; // Keine weiteren Tickets
-                            allTickets = allTickets.concat(batch);
-                            if (batch.length < batchSize) break; // Letzte Seite erreicht
-                            page++;
+                            tickets.push(...batch.slice(0, limit - tickets.length));
+                            if (batch.length < pageSize) break;
                         }
 
-                        // Client-seitige Filter anwenden
-                        const filtered = applyTicketFilters(allTickets, filters);
-                        for (const t of filtered) {
+                        for (const t of tickets) {
                             returnData.push({ json: t, pairedItem: { item: i } });
                         }
                     }

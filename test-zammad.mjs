@@ -37,14 +37,18 @@ if (!BASE || !TOKEN) {
     process.exit(1);
 }
 
-async function get(path, qs = {}) {
+async function request(path, qs = {}, body) {
     const url = new URL(BASE + path);
     for (const [k, v] of Object.entries(qs)) url.searchParams.set(k, v);
     const res = await fetch(url.toString(), {
+        method: body === undefined ? 'GET' : 'POST',
         headers: { Authorization: `Token token=${TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
     });
     return { status: res.status, body: await res.json() };
 }
+
+const get = (path, qs) => request(path, qs);
 
 async function test(label, fn) {
     process.stdout.write(`\n▶  ${label} ... `);
@@ -164,23 +168,36 @@ await test('DIAGNOSE: Alle Ticket-Prioritäten (GET /api/v1/ticket_priorities)',
     return { anzahl: prios.length };
 });
 
-// 11. Paginierungstest + created_at Werte (simuliert getAll wie der Node es macht)
-await test('DIAGNOSE: getAll-Simulation (per_page=100, sort=created_at desc, expand=true)', async () => {
-    const { status, body } = await get('/api/v1/tickets', {
-        per_page: '100', page: '1', sort_by: 'created_at', order_by: 'desc', expand: 'true',
+// 11. Get All über die SQL-Suche von Zammad
+await test('DIAGNOSE: Get All (Statusfilter und Sortierung über die Bedingungssuche)', async () => {
+    const states = await get('/api/v1/ticket_states');
+    if (states.status !== 200 || !Array.isArray(states.body)) {
+        throw new Error(`Ticket-Status konnten nicht geladen werden: HTTP ${states.status}`);
+    }
+    const state = states.body.find((row) => row.name === 'open') ?? states.body[0];
+    if (!state) throw new Error('Zammad hat keine Ticket-Status zurückgegeben');
+
+    const { status, body } = await request('/api/v1/tickets/search', {
+        per_page: '5', page: '1', sort_by: 'created_at,id', order_by: 'desc,desc', expand: 'true',
+    }, {
+        condition: {
+            operator: 'AND',
+            conditions: [{ name: 'ticket.state_id', operator: 'is', value: [state.id] }],
+        },
     });
     if (status !== 200) throw new Error(`HTTP ${status}: ${JSON.stringify(body).slice(0, 200)}`);
-    const tickets = Array.isArray(body) ? body : [];
-    console.log(`\n  Zurückgegeben: ${tickets.length} Tickets`);
-    if (tickets.length > 0) {
-        console.log('  Neuestes Ticket created_at:', tickets[0].created_at);
-        console.log('  Ältestes Ticket created_at:', tickets[tickets.length - 1].created_at);
-        const after2026 = tickets.filter(t => t.created_at && new Date(t.created_at) >= new Date('2026-01-01T00:00:00Z'));
-        console.log(`  Tickets mit created_at >= 2026-01-01: ${after2026.length}`);
-        const before2026 = tickets.filter(t => t.created_at && new Date(t.created_at) < new Date('2026-01-01T00:00:00Z'));
-        console.log(`  Tickets mit created_at < 2026-01-01: ${before2026.length}`);
+    if (!Array.isArray(body) || body.length > 5 || body.some((ticket) => ticket.state_id !== state.id)) {
+        throw new Error('Die Antwort entspricht nicht dem Statusfilter oder dem Limit');
     }
-    return { anzahl: tickets.length };
+    for (let i = 1; i < body.length; i++) {
+        const previous = body[i - 1];
+        const current = body[i];
+        const dateOrder = Date.parse(previous.created_at) - Date.parse(current.created_at);
+        if (dateOrder < 0 || (dateOrder === 0 && previous.id < current.id)) {
+            throw new Error('Tickets sind nicht nach Erstellungsdatum und ID absteigend sortiert');
+        }
+    }
+    return { anzahl: body.length };
 });
 
 console.log(`\n${'─'.repeat(60)}\n✅  Tests abgeschlossen\n`);
