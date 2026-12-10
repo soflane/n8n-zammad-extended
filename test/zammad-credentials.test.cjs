@@ -4,16 +4,17 @@ const { Zammad } = require('../dist/nodes/Zammad/Zammad.node');
 const { ZammadApi } = require('../dist/credentials/ZammadApi.credentials');
 const { ZammadCustomExtendedApi } = require('../dist/credentials/ZammadCustomExtendedApi.credentials');
 
-const node = new Zammad();
+const zammad = new Zammad();
 const baseUrl = 'https://example.test';
 const apiToken = 'test-token';
 
-function context(credentialTypes) {
+function context(credentialTypes, typeVersion) {
     const requests = [];
     return {
         requests,
         getNode: () => ({
             name: 'Zammad',
+            typeVersion,
             credentials: Object.fromEntries(credentialTypes.map((type) => [type, { id: type, name: type }])),
         }),
         getCredentials: async (type) => {
@@ -38,7 +39,7 @@ function context(credentialTypes) {
 test('registers the renamed credential and retains the community token formats', () => {
     const original = new ZammadApi();
     const customExtended = new ZammadCustomExtendedApi();
-    assert.deepEqual(node.description.credentials.map(({ name }) => name), [
+    assert.deepEqual(zammad.getNodeType().description.credentials.map(({ name }) => name), [
         'zammadApi', 'zammadCustomExtendedApi', 'zammadTokenAuthApi', 'zammadBasicAuthApi',
     ]);
     assert.equal(original.name, 'zammadApi');
@@ -48,9 +49,10 @@ test('registers the renamed credential and retains the community token formats',
     assert.deepEqual(customExtended.test, original.test);
 });
 
-for (const type of ['zammadApi', 'zammadCustomExtendedApi']) {
-    test('runs tickets and loads options with saved ' + type + ' credentials', async () => {
-        const execution = context([type]);
+for (const [typeVersion, type] of [[1, 'zammadApi'], [1.1, 'zammadCustomExtendedApi']]) {
+    test(`version ${typeVersion} uses saved ${type} credentials without an authentication parameter`, async () => {
+        const node = zammad.getNodeType(typeVersion);
+        const execution = context([type], typeVersion);
         assert.deepEqual(await node.execute.call(execution), [[{ json: { id: 7 }, pairedItem: { item: 0 } }]]);
         const loadContext = { ...execution, getNodeParameter: (_name, fallback) => fallback };
         assert.deepEqual(await node.methods.loadOptions.getGroups.call(loadContext), [
@@ -71,8 +73,9 @@ for (const type of ['zammadApi', 'zammadCustomExtendedApi']) {
 }
 
 test('requires a single configured credential before making requests', async () => {
+    const node = zammad.getNodeType(1.1);
     for (const types of [[], ['zammadApi', 'zammadCustomExtendedApi']]) {
-        const execution = context(types);
+        const execution = context(types, 1.1);
         await assert.rejects(node.execute.call(execution), /Select one Zammad API credential/);
         assert.equal(execution.requests.length, 0);
     }
