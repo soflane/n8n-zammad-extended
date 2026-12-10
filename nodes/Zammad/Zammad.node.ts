@@ -292,7 +292,7 @@ function buildArticleBody(message: string, fields: IDataObject, internalByDefaul
 
 export class Zammad implements INodeType {
     description: INodeTypeDescription = {
-        displayName: 'Zammad Extended',
+        displayName: 'Zammad Custom',
         name: 'zammadExtended',
         icon: 'file:zammad.svg',
         group: ['transform'],
@@ -300,7 +300,7 @@ export class Zammad implements INodeType {
         subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
         description:
             'Zammad Helpdesk – Manage tickets, articles, users, organizations, and tags with advanced ticket filters',
-        defaults: { name: 'Zammad Extended' },
+        defaults: { name: 'Zammad Custom' },
         usableAsTool: true,
         inputs: ['main'],
         outputs: ['main'],
