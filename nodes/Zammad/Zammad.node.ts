@@ -4,14 +4,12 @@ import {
     IExecuteFunctions,
     IHttpRequestOptions,
     ILoadOptionsFunctions,
-    INode,
     INodeExecutionData,
     INodePropertyOptions,
     INodeType,
     INodeTypeDescription,
     IDataObject,
     NodeOperationError,
-    VersionedNodeType,
     jsonParse,
     randomString,
 } from 'n8n-workflow';
@@ -36,20 +34,10 @@ import {
 const DEFAULT_CREDENTIAL_TYPE = 'zammadApi';
 const CUSTOM_EXTENDED_CREDENTIAL_TYPE = 'zammadCustomExtendedApi';
 const COMMUNITY_CREDENTIAL_TYPES = [DEFAULT_CREDENTIAL_TYPE, CUSTOM_EXTENDED_CREDENTIAL_TYPE];
-const SINGLE_CREDENTIAL_NODE_VERSION = 1.2;
 const OFFICIAL_AUTHENTICATION_OPTIONS = [
     { name: 'Zammad Token Auth API', value: 'zammadTokenAuthApi' },
     { name: 'Zammad Basic Auth API', value: 'zammadBasicAuthApi' },
 ];
-
-function getCommunityCredentialType(node: INode) {
-    const selectedTypes = COMMUNITY_CREDENTIAL_TYPES.filter((type) => node.credentials?.[type]);
-    if (selectedTypes.length !== 1) {
-        throw new NodeOperationError(node, 'Select one Zammad API credential for this node.');
-    }
-
-    return selectedTypes[0];
-}
 
 function getZammadConnection(credentials: ICredentialDataDecryptedObject, credentialType: string) {
     const baseUrl = (credentials.baseUrl as string).replace(/\/+$/, '');
@@ -70,12 +58,8 @@ function getZammadConnection(credentials: ICredentialDataDecryptedObject, creden
 
 async function createZammadRequest(
     this: IExecuteFunctions | ILoadOptionsFunctions,
-    authentication: string,
+    credentialType: string,
 ) {
-    const node = this.getNode();
-    const credentialType = authentication === DEFAULT_CREDENTIAL_TYPE && node.typeVersion < SINGLE_CREDENTIAL_NODE_VERSION
-        ? getCommunityCredentialType(node)
-        : authentication;
     const credentials = await this.getCredentials(credentialType);
     const { baseUrl, headers, auth, allowUnauthorizedCerts } = getZammadConnection(credentials, credentialType);
 
@@ -330,17 +314,13 @@ function buildArticleBody(message: string, fields: IDataObject, internalByDefaul
 
 // ─── Node-Klasse ─────────────────────────────────────────────────────────────
 
-class ZammadVersion implements INodeType {
-    constructor(private readonly version: number | number[]) {}
-
-    private readonly usesSingleCredential = this.version === SINGLE_CREDENTIAL_NODE_VERSION;
-
+export class Zammad implements INodeType {
     description: INodeTypeDescription = {
         displayName: 'Zammad Custom',
         name: 'zammadExtended',
         icon: 'file:zammad.svg',
         group: ['transform'],
-        version: this.version,
+        version: 1.2,
         subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
         description:
             'Zammad Helpdesk – Manage tickets, articles, users, organizations, and tags with advanced ticket filters',
@@ -351,19 +331,13 @@ class ZammadVersion implements INodeType {
         credentials: [
             {
                 name: DEFAULT_CREDENTIAL_TYPE,
-                required: this.usesSingleCredential,
+                required: true,
                 displayOptions: { show: { authentication: [DEFAULT_CREDENTIAL_TYPE] } },
             },
             {
                 name: CUSTOM_EXTENDED_CREDENTIAL_TYPE,
-                required: this.usesSingleCredential,
-                displayOptions: {
-                    show: {
-                        authentication: this.usesSingleCredential
-                            ? [CUSTOM_EXTENDED_CREDENTIAL_TYPE]
-                            : [DEFAULT_CREDENTIAL_TYPE, CUSTOM_EXTENDED_CREDENTIAL_TYPE],
-                    },
-                },
+                required: true,
+                displayOptions: { show: { authentication: [CUSTOM_EXTENDED_CREDENTIAL_TYPE] } },
             },
             ...OFFICIAL_AUTHENTICATION_OPTIONS.map(({ value }) => ({
                 name: value,
@@ -379,10 +353,7 @@ class ZammadVersion implements INodeType {
                 type: 'options',
                 noDataExpression: true,
                 options: [
-                    {
-                        name: this.usesSingleCredential ? 'Zammad API' : 'Zammad API (existing credentials)',
-                        value: DEFAULT_CREDENTIAL_TYPE,
-                    },
+                    { name: 'Zammad API', value: DEFAULT_CREDENTIAL_TYPE },
                     { name: 'Zammad API (Custom Extended)', value: CUSTOM_EXTENDED_CREDENTIAL_TYPE },
                     ...OFFICIAL_AUTHENTICATION_OPTIONS,
                 ],
@@ -715,7 +686,7 @@ class ZammadVersion implements INodeType {
 
                     if (operation === 'save') {
                         let article: IDataObject;
-                        if (this.getNode().typeVersion === 1 || this.getNodeParameter('draftInputMode', i, 'fields') === 'json') {
+                        if (this.getNodeParameter('draftInputMode', i, 'fields') === 'json') {
                             article = parseJsonObject(this.getNodeParameter('newArticle', i, '{}'), 'New Article');
                         } else {
                             const fields = this.getNodeParameter('articleFields', i, {}) as IDataObject;
@@ -1043,13 +1014,5 @@ class ZammadVersion implements INodeType {
         }
 
         return [returnData];
-    }
-}
-
-export class Zammad extends VersionedNodeType {
-    constructor() {
-        const legacy = new ZammadVersion([1, 1.1]);
-        const current = new ZammadVersion(SINGLE_CREDENTIAL_NODE_VERSION);
-        super({ 1: legacy, 1.1: legacy, [SINGLE_CREDENTIAL_NODE_VERSION]: current }, { ...current.description });
     }
 }

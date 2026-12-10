@@ -3,16 +3,15 @@ const { test } = require('node:test');
 const { NodeHelpers } = require('n8n-workflow');
 const { Zammad } = require('./dist/nodes/Zammad/Zammad.node.js');
 
-const zammad = new Zammad();
-const node = zammad.getNodeType();
+const node = new Zammad();
 const baseUrl = 'https://zammad.example.test/helpdesk';
 const basicAuth = { username: 'agent@example.test', password: 'example:password' };
 const cases = [
     {
         type: 'zammadApi',
         parameters: {},
-        credential: { apiToken: 'legacy-token' },
-        authorization: 'Token token=legacy-token',
+        credential: { apiToken: 'original-token' },
+        authorization: 'Token token=original-token',
         skipSsl: false,
     },
     {
@@ -42,7 +41,7 @@ for (const { type, parameters, credential, authorization, auth, skipSsl } of cas
     const selection = parameters.authentication ? 'explicit authentication' : 'saved credential';
     test(type + ' uses ' + selection + ' for execution and dynamic options', async () => {
         const workflowNode = {
-            typeVersion: zammad.currentVersion,
+            typeVersion: node.description.version,
             credentials: { [type]: { id: 'test-credential', name: 'Test credential' } },
         };
         const resolvedParameters = NodeHelpers.getNodeParameters(

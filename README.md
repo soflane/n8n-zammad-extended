@@ -6,9 +6,9 @@ An n8n community node for Zammad tickets, articles, users, organizations, and ta
 
 In self-hosted n8n, open **Settings → Community nodes → Install** and enter `n8n-nodes-zammad-custom`. To try a published development release, enter `n8n-nodes-zammad-custom@dev`.
 
-## Credentials and workflow migration
+## Credentials
 
-Choose a credential in the Zammad Custom node's credential dropdown. Node version `1.2` offers all four types in the same dropdown. Versions `1` and `1.1` keep their credential settings so saved workflows can continue to use their existing connection.
+Choose a credential in the Zammad Custom node's credential dropdown. The dropdown supports all four types.
 
 | Credential | Stored type | Where it came from |
 | --- | --- | --- |
@@ -17,11 +17,7 @@ Choose a credential in the Zammad Custom node's credential dropdown. Node versio
 | Zammad Token Auth API | `zammadTokenAuthApi` | Built-in n8n Zammad credential for an API token |
 | Zammad Basic Auth API | `zammadBasicAuthApi` | Built-in n8n Zammad credential for a username and password |
 
-For new fork-specific credentials, choose **Zammad API (Custom Extended)**. When updating an existing node to version `1.2`, select the existing credential by name in the dropdown. To update through workflow JSON, set `typeVersion` to `1.2` and `parameters.authentication` to the stored type in the table. Keep the existing credential reference.
-
-For an existing workflow, back it up and replace the old Zammad node type with `n8n-nodes-zammad-custom.zammadExtended`. For a JSON migration, replace only the node's `type` value when it is `n8n-nodes-zammad-extended.zammadExtended` or `n8n-nodes-zammad-extended-soflane.zammadExtended`. Keep the node's name, parameters, and credential reference. Check the migrated workflow on the same n8n instance before activating it, since credential IDs refer to entries on that instance.
-
-Version 1.2.0 includes the English interface. Shared-draft operations from the earlier Soflane production build are available starting with prerelease `1.3.0-dev.3`.
+For new fork-specific credentials, choose **Zammad API (Custom Extended)**. You can reuse credentials created with the original community node or the official n8n node by choosing them in the same dropdown.
 
 ## Ticket retrieval
 
@@ -38,7 +34,7 @@ For an email draft, enter the message in **Message** and set **Type** to **Email
 
 For WhatsApp, choose **WhatsApp** as the article type. Zammad sends it as a reply on the ticket’s existing WhatsApp conversation while the service window is open. [WhatsApp limitations](https://admin-docs.zammad.org/en/latest/channels/whatsapp/limitations.html)
 
-Use **Input Mode → JSON** to supply additional Zammad article fields directly. Workflows using version 1 of the node keep their **New Article (JSON)** parameter.
+Use **Input Mode → JSON** to supply additional Zammad article fields directly.
 
 See the [Zammad Shared Drafts API](https://docs.zammad.org/en/latest/api/ticket/shared_drafts.html).
 

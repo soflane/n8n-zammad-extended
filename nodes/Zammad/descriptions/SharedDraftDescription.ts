@@ -26,15 +26,7 @@ export const sharedDraftOperations: INodeProperties[] = [
 ];
 
 const saveDraft = { resource: ['sharedDraft'], operation: ['save'] };
-const saveDraftWithFields = { ...saveDraft, '@version': [1.1], draftInputMode: ['fields'] };
-
-const draftArticleJson: INodeProperties = {
-    displayName: 'New Article (JSON)',
-    name: 'newArticle',
-    type: 'json',
-    default: '{\n  "type": "note",\n  "body": "",\n  "content_type": "text/plain",\n  "internal": true\n}',
-    description: 'Zammad article fields to store in the draft, such as body, type, content_type, and email recipients',
-};
+const saveDraftWithFields = { ...saveDraft, draftInputMode: ['fields'] };
 
 export const sharedDraftFields: INodeProperties[] = [
     {
@@ -57,7 +49,7 @@ export const sharedDraftFields: INodeProperties[] = [
             { name: 'JSON', value: 'json' },
         ],
         default: 'fields',
-        displayOptions: { show: { ...saveDraft, '@version': [1.1] } },
+        displayOptions: { show: saveDraft },
     },
     {
         displayName: 'Message',
@@ -129,12 +121,12 @@ export const sharedDraftFields: INodeProperties[] = [
         ],
     },
     {
-        ...draftArticleJson,
-        displayOptions: { show: { ...saveDraft, '@version': [1] } },
-    },
-    {
-        ...draftArticleJson,
-        displayOptions: { show: { ...saveDraft, '@version': [1.1], draftInputMode: ['json'] } },
+        displayName: 'New Article (JSON)',
+        name: 'newArticle',
+        type: 'json',
+        default: '{\n  "type": "note",\n  "body": "",\n  "content_type": "text/plain",\n  "internal": true\n}',
+        displayOptions: { show: { ...saveDraft, draftInputMode: ['json'] } },
+        description: 'Zammad article fields to store in the draft, such as body, type, content_type, and email recipients',
     },
     {
         displayName: 'Upload Cache Form ID',

@@ -5,11 +5,10 @@ const { Zammad } = require('../dist/nodes/Zammad/Zammad.node');
 const zammad = new Zammad();
 const ticketSearch = '/api/v1/tickets/search';
 
-async function execute(parameters, respond, { typeVersion = 1.1, continueOnFail = false } = {}) {
+async function execute(parameters, respond, { continueOnFail = false } = {}) {
     const requests = [];
-    const node = zammad.getNodeType?.(typeVersion) ?? zammad;
-    const [results] = await node.execute.call({
-        getNode: () => ({ name: 'Zammad', typeVersion, credentials: { zammadApi: { id: 'test' } } }),
+    const [results] = await zammad.execute.call({
+        getNode: () => ({ name: 'Zammad', typeVersion: zammad.description.version }),
         getCredentials: async () => ({ baseUrl: 'https://zammad.example', apiToken: 'test-token' }),
         getInputData: () => parameters.map(() => ({ json: {} })),
         getNodeParameter: (name, index, fallback) => ({
@@ -108,7 +107,7 @@ test('Get All keeps page sizes fixed and returns the first 225 sorted results', 
         const pageSize = Number(qs.per_page);
         const start = (Number(qs.page) - 1) * pageSize;
         return rows.slice(start, start + pageSize);
-    }, { typeVersion: 1 });
+    });
 
     assert.deepEqual(requests.map(({ qs }) => [qs.page, qs.per_page]), [['1', '200'], ['2', '200']]);
     assert.deepEqual(results.map(({ json }) => json), rows.slice(0, 225));
