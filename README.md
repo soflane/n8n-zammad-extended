@@ -1,41 +1,52 @@
 # n8n-nodes-zammad-custom
 
-An n8n community node for Zammad tickets, articles, users, organizations, and tags, maintained by Soflane. This project is a fork of [n8n-zammad-extended](https://github.com/ChristianEder1/n8n-zammad-extended), originally credited to supportportal.online.
+**Zammad Custom** is a community node for connecting Zammad to self-hosted n8n. Use it to route tickets, update custom fields, prepare replies as shared drafts, and manage users, organizations, and tags.
+
+## Features
+
+- Filter and sort tickets in Zammad before applying a result limit. **Get All (with Filters)** works without Elasticsearch.
+- Create and update tickets with custom fields. Add a note or an article as part of a ticket update.
+- Save shared drafts and send them as public articles with their attachments.
+- Look up and update users and organizations, manage ticket tags, or call the Zammad API directly.
 
 ## Installation
 
-In self-hosted n8n, open **Settings → Community nodes → Install** and enter `n8n-nodes-zammad-custom`. To try a published development release, enter `n8n-nodes-zammad-custom@dev`.
+1. In your self-hosted n8n instance, open **Settings → Community nodes** and select **Install**.
+2. Enter `n8n-nodes-zammad-custom` and install the package.
+3. Open a workflow and add **Zammad Custom**.
+
+See the [n8n community node installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation/).
 
 ## Credentials
 
-Choose a credential in the Zammad Custom node's credential dropdown.
+In **Authentication**, choose a credential type, then select or create a credential. Enter your Zammad base URL, such as `https://zammad.example.com`, and the credentials for that instance.
 
-| Credential | Stored type | Where it came from |
-| --- | --- | --- |
-| Zammad API | `zammadApi` | Original community package |
-| Zammad Token Auth API | `zammadTokenAuthApi` | Built-in n8n Zammad credential for an API token |
-| Zammad Basic Auth API | `zammadBasicAuthApi` | Built-in n8n Zammad credential for a username and password |
+| Credential | Authentication |
+| --- | --- |
+| **Zammad API** | API token using the credential included in this package |
+| **Zammad Token Auth API** | API token using n8n's built-in Zammad credential |
+| **Zammad Basic Auth API** | Username and password using n8n's built-in Zammad credential, if basic authentication is enabled in Zammad |
 
-If a workflow uses the removed **Zammad API (Custom Extended)** credential (`zammadCustomExtendedApi`), open each affected Zammad Custom node and select an existing **Zammad Token Auth API** credential. If needed, create one with the same Zammad base URL and API token, then select it and save the workflow.
+See the [Zammad API authentication reference](https://docs.zammad.org/en/latest/api/intro.html#authentication).
 
-## Ticket retrieval
+## Working with tickets
 
-**Ticket → Get All (with Filters)** uses Zammad's condition-based search. Zammad applies filters and sorting before the result limit, without requiring Elasticsearch. Status filters match complete status names. **Ticket → Search** uses Elasticsearch for advanced query syntax and full-text search. [Zammad search API](https://docs.zammad.org/en/latest/api/intro.html#condition-based-search)
+- Use **Ticket → Get All (with Filters)** for structured criteria such as status, priority, group, assignee, or date. Status filters match complete names and group filters accept partial names. Zammad applies the filters and sorting before the result limit. [Zammad condition-based search](https://docs.zammad.org/en/latest/api/intro.html#condition-based-search)
+- Use **Ticket → Search** for full-text search or advanced query syntax. This operation requires Elasticsearch in Zammad.
+- In **Ticket → Create** or **Update**, use **Additional Custom Fields** to set fields by API name. With the `admin.object` permission, you can also select active, editable fields from a list.
 
 ## Shared drafts
 
-Enable shared drafts for the ticket's Zammad group and use a `ticket.agent` token with read and update access to the ticket.
+Enable shared drafts for the ticket's Zammad group and use a credential with `ticket.agent` permission and access to read and update the ticket.
 
-- **Save Shared Draft** saves the message in the ticket’s **Shared Draft** area. Enter **Ticket ID**, **Message**, and any **Article Fields**. Use **Upload Cache Form ID** for files already staged in Zammad. The output includes `shared_draft_id`.
-- **Send Shared Draft** publishes the saved message as a public article on **Ticket ID** and carries over its attachments. Zammad removes the draft as part of the ticket update. The output is the updated ticket.
+1. In **Shared Draft → Save Shared Draft**, enter the **Ticket ID**, **Message**, and any **Article Fields**. Choose **JSON** under **Input Mode** to supply the article directly. Use **Upload Cache Form ID** for files already staged in Zammad. The operation returns `shared_draft_id`.
+2. Run **Shared Draft → Send Shared Draft** with the same **Ticket ID**. Zammad publishes the message as a public article, carries over its attachments, and removes the draft. The operation returns the updated ticket.
 
-For an email draft, enter the message in **Message** and set **Type** to **Email** under **Article Fields**. Add **To** and **Subject**. Zammad sends the email through the ticket group’s configured email channel when you run **Send Shared Draft**.
+For email, set **Type** to **Email** and provide **To** and **Subject**. Zammad sends the message through the ticket group's configured email channel. For WhatsApp, choose **WhatsApp** as the type and use a ticket with an existing conversation and an open service window. [Zammad Shared Drafts API](https://docs.zammad.org/en/latest/api/ticket/shared_drafts.html) · [WhatsApp limitations](https://admin-docs.zammad.org/en/latest/channels/whatsapp/limitations.html)
 
-For WhatsApp, choose **WhatsApp** as the article type. Zammad sends it as a reply on the ticket’s existing WhatsApp conversation while the service window is open. [WhatsApp limitations](https://admin-docs.zammad.org/en/latest/channels/whatsapp/limitations.html)
+## Changelog
 
-Use **Input Mode → JSON** to supply additional Zammad article fields directly.
-
-See the [Zammad Shared Drafts API](https://docs.zammad.org/en/latest/api/ticket/shared_drafts.html).
+See [CHANGELOG.md](CHANGELOG.md) for user-facing changes by release.
 
 ## Development
 
@@ -45,14 +56,6 @@ npm run build
 npm test
 ```
 
-## Publishing
-
-GitHub Actions builds and tests the package. Changes to `package.json`'s version on `main` trigger publication of an unpublished version. Stable versions use `latest` and prereleases use `dev`.
-
-For the first release, download and extract the `npm-package` artifact from the release commit's Actions run. Authenticate with `npm login` using an npm account with two-factor authentication, then publish the tested tarball with `npm publish ./n8n-nodes-zammad-custom-1.2.0.tgz --access public --tag latest`.
-
-Once the package exists, add a GitHub Actions trusted publisher in the package's npm settings for `soflane/n8n-zammad-extended`, workflow file `publish.yml`, with direct `npm publish` enabled. Complete the first OIDC publish within two days of adding the configuration. Secrets are unnecessary for subsequent publishes.
-
 ## License
 
-[MIT](LICENSE)
+Licensed under the [MIT License](LICENSE). Maintained by Soflane and based on [n8n-zammad-extended](https://github.com/ChristianEder1/n8n-zammad-extended), originally credited to Christianeder1.
